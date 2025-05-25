@@ -50,7 +50,7 @@
 #define BITVAL( REG, BIT)              (((REG) >> (BIT)) & 1)
 
 #define SETVAL( REG, BIT, value) ((value) ? \
-		SETBIT( REG, BIT) : CLEARBIT( REG, BIT))
+    SETBIT( REG, BIT) : CLEARBIT( REG, BIT))
 
 /* CPU frequency */
 #ifndef F_CPU
@@ -61,7 +61,7 @@
 #define PRESCALER                                                  1024
 #define VALUE                   (F_CPU / (2UL * PRESCALER * CLOCK) - 1)
 #define CALC_VALUE( P, F)               (F_CPU / (2UL * (P) * (F)) - 1)
-#define SAMPLES                                                  100000
+#define SAMPLES                                                100000UL
 
 const char OK_string[] PROGMEM = "OK";
 const char NO_string[] PROGMEM = "NO";
@@ -77,19 +77,30 @@ PGM_P const strings[] PROGMEM = {
 
 enum ChargeStateType {
   STATE_BEGIN = 0,
-  STATE_CHARGE = 3,
-  STATE_IDLE = 6,
-  STATE_DISCHARGE = 9
+  STATE_CHARGE = 5,
+  STATE_IDLE = 8,
+  STATE_DISCHARGE = 11
 };
 
 volatile uint8_t code = 'N';
 volatile uint8_t state = STATE_BEGIN;
+volatile uint8_t t1ovf = 0; // T1 overflow counter
+
 //volatile uint32_t samples = SAMPLES;
 
 void init(void) __attribute__((naked,section(".init3")));
 static void ft245_write_rom_string(PGM_P str);
 static void ft245_write_char(uint8_t c);
 static void ft245_write_rom_string_number(uint8_t number);
+static void delay_mul_10ms(uint8_t mul);
+//static uint16_t get_t1_counter(void);
+static void set_t1_counter(uint16_t c);
+
+// Increment value from motor counter sensor
+ISR(TIMER1_OVF_vect) // timer/counter-1 overflow interrupt
+{
+  t1ovf++;
+}
 
 // 33 ms delay
 ISR(TIMER2_COMP_vect) // timer/counter-2 compare interrupt
@@ -112,7 +123,8 @@ ISR(INT5_vect) // INT5 interrupt (ADC data ready)
 */
 ISR(INT6_vect) // INT6 interrupt (FT245 - interruption signal)
 {
-  PORTC = 0xFF; // Port C - Input
+  PORTC = 0xFF; // PORTC - Input
+  DDRC = 0x00;
 
   loop_until_bit_is_clear( PINE, PINE6); // Wait RXF# ready to read
   CLEARBIT( PORTG, PG0); // RD# - Low level
@@ -124,14 +136,21 @@ ISR(INT6_vect) // INT6 interrupt (FT245 - interruption signal)
   switch (data)
   {
   case 'a': // Start acquisition
+  case 'B': // Start test acquisition
+  case 'C': // T1 Counter
   case 'T': // Enable timer
   case 't': // Disable timer
   case 'E': // Enable external start
   case 'e': // Disable external start
+  case 'y': // K1 low
+  case 'Y': // K1 high
+  case 'z': // K2 low
+  case 'Z': // K2 high
   case 'X': // Test data
     code = data;
     break;
   default:
+    code = 'N';
     break;
   }
 }
@@ -160,20 +179,16 @@ int main(int argc, char** argv)
     {
     case 'a': // external start
     case 'A': // external start
-//      CLEARBITS( TCCR3B, _BV(CS32) | _BV(CS31) | _BV(CS30));
-//      samples = SAMPLES;
-//      SETBIT( PORTE, PE2); // Start ADC
       CLEARBIT( PORTB, PB4); // MEGA_K2 - low
       SETBIT( PORTB, PB3); // MEGA_K1 - high
-      _delay_ms(100.);
+      delay_mul_10ms(50); // 500 ms
       CLEARBIT( PORTB, PB3); // MEGA_K1 - low
-
+      ft245_write_rom_string_number(2); // Start
       PORTA = 0xFF; // PORTA - input
       PORTF = 0xFF; // PORTF - input
       SETBIT( PORTE, PE2); // Start ADC
-      ft245_write_rom_string_number(2); // Start
-      PORTC = 0x00; // Port C - Output
-      DDRC = 0xFF;
+//      PORTC = 0x00; // PORTC - output
+      DDRC = 0xFF; // PORTC - output
       SETBIT( PORTD, PD5); // LED-0 high
       for (uint8_t i = 0; i < 100; ++i)
       {
@@ -182,14 +197,15 @@ int main(int argc, char** argv)
           for (uint8_t k = 0; k < 10; ++k)
           {
             loop_until_bit_is_set(PINE, PINE5); // wait for ADC data is ready
+            uint8_t adc_low = PINA, adc_high = PINF;
 
             loop_until_bit_is_clear( PING, PING2); // Wait TXE# ready to write
-            PORTC = PINA; // Write ADC low byte data
+            PORTC = adc_low; // Write ADC low byte data
             SETBIT( PORTG, PG1); // WR - High level
             CLEARBIT( PORTG, PG1); // WR - Low level
 
             loop_until_bit_is_clear( PING, PING2); // Wait TXE# ready to write
-            PORTC = PINF; // Write ADC high byte data
+            PORTC = adc_high; // Write ADC high byte data
             SETBIT( PORTG, PG1); // WR - High level
             CLEARBIT( PORTG, PG1); // WR - Low level
 
@@ -202,26 +218,82 @@ int main(int argc, char** argv)
       CLEARBIT( PORTD, PD5); // LED-0 low
       PORTA = 0x00; // PORTA - HiZ
       PORTF = 0x00; // PORTF - HiZ
-      PORTC = 0x00; // Port C - HiZ
+      PORTC = 0x00; // PORTC - HiZ
       DDRC = 0x00;
       CLEARBIT( PORTE, PE2); // Stop ADC
       ft245_write_rom_string_number(3); // Finish
       CLEARBIT( PORTD, PD7); // LED-1 low
-      _delay_ms(100.);
+      delay_mul_10ms(10); // 100 ms
       SETBIT( PORTB, PB4); // MEGA_K2 - high
-      _delay_ms(100.);
+      delay_mul_10ms(10); // 100 ms
       CLEARBIT( PORTB, PB4); // MEGA_K2 - low
-//      TCNT3 = 0;
-//      SETBIT( ETIFR, OCF3A);
-//      SETBITS( TCCR3B, _BV(CS32) | _BV(CS30));
+      code = 'N';
+      break;
+    case 'B':
+      ft245_write_rom_string_number(2); // Start
+      PORTA = 0xFF; // PORTA - input
+      PORTF = 0xFF; // PORTF - input
+      SETBIT( PORTE, PE2); // Start ADC
+//      PORTC = 0x00; // PORTC - output
+      DDRC = 0xFF; // PORTC - output
+      SETBIT( PORTD, PD5); // LED-0 high
+      for (uint8_t i = 0; i < 100; ++i)
+      {
+        for (uint8_t j = 0; j < 100; ++j)
+        {
+          for (uint8_t k = 0; k < 10; ++k)
+          {
+            loop_until_bit_is_set(PINE, PINE5); // wait for ADC data is ready
+            uint8_t adc_low = PINA, adc_high = PINF;
+
+            loop_until_bit_is_clear( PING, PING2); // Wait TXE# ready to write
+            PORTC = adc_low; // Write ADC low byte data
+            SETBIT( PORTG, PG1); // WR - High level
+            CLEARBIT( PORTG, PG1); // WR - Low level
+
+            loop_until_bit_is_clear( PING, PING2); // Wait TXE# ready to write
+            PORTC = adc_high; // Write ADC high byte data
+            SETBIT( PORTG, PG1); // WR - High level
+            CLEARBIT( PORTG, PG1); // WR - Low level
+
+            // next ADC strobe
+            CLEARBIT(PORTE, PE3);
+            SETBIT(PORTE, PE3);
+          }
+        }
+      }
+      CLEARBIT( PORTD, PD5); // LED-0 low
+      PORTA = 0x00; // PORTA - HiZ
+      PORTF = 0x00; // PORTF - HiZ
+      PORTC = 0x00; // PORTC - HiZ
+      DDRC = 0x00;
+      CLEARBIT( PORTE, PE2); // Stop ADC
+      ft245_write_rom_string_number(3); // Finish
+      code = 'N';
+      break;
+    case 'C':
+      {
+        CLEARBITS( TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10));
+        t1ovf = 0;
+        set_t1_counter(0);
+        SETBIT( TIFR, TOV1);
+        SETBITS( TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10));
+        delay_mul_10ms(100); // 1000 ms
+        CLEARBITS( TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10));
+        ft245_write_char('C');
+        ft245_write_char(TCNT1L);
+        ft245_write_char(TCNT1H);
+        ft245_write_char(t1ovf);
+        ft245_write_rom_string_number(0); // OK
+      }
       code = 'N';
       break;
     case 'D': // ADC data
 /*
       if (samples)
       {
-    	uint8_t lb = PINA; // low bite
-    	uint8_t hb = PINF; // high bite
+        uint8_t lb = PINA; // low bite
+        uint8_t hb = PINF; // high bite
         ft245_write_char(lb);
         ft245_write_char(hb);
       }
@@ -268,15 +340,14 @@ int main(int argc, char** argv)
     case 'X':
       state = STATE_BEGIN;
       CLEARBIT( PORTB, PB4); // MEGA_K2 - low
-      _delay_ms(50.);
+      delay_mul_10ms(5); // 50 ms
+      ft245_write_rom_string_number(2); // Start
       PORTA = 0xFF; // PORTA - input
       PORTF = 0xFF; // PORTF - input
-      ft245_write_rom_string_number(2); // Start
-      PORTC = 0x00; // Port C - Output
-      DDRC = 0xFF;
    	  SETBIT( PORTE, PE2); // Start ADC
+//      PORTC = 0x00; // PORTC - output
+      DDRC = 0xFF; // PORTC - output
       SETBIT( PORTB, PB3); // MEGA_K1 - high
-
       // 100 ms timer delay
       TCNT2 = 0;
       SETBIT( TIFR, OCF2);
@@ -284,49 +355,51 @@ int main(int argc, char** argv)
       while (state < STATE_CHARGE)
       {
         loop_until_bit_is_set(PINE, PINE5); // wait for ADC data is ready
+        uint8_t adc_low = PINA, adc_high = PINF;
 
         loop_until_bit_is_clear( PING, PING2); // Wait TXE# ready to write
-	    PORTC = PINA; // Write ADC low byte data
-  	    SETBIT( PORTG, PG1); // WR - High level
-  	    CLEARBIT( PORTG, PG1); // WR - Low level
+        PORTC = adc_low; // Write ADC low byte data
+        SETBIT( PORTG, PG1); // WR - High level
+        CLEARBIT( PORTG, PG1); // WR - Low level
 
-  	    loop_until_bit_is_clear( PING, PING2); // Wait TXE# ready to write
-  	    PORTC = PINF; // Write ADC high byte data
-  	    SETBIT( PORTG, PG1); // WR - High level
-  	    CLEARBIT( PORTG, PG1); // WR - Low level
+        loop_until_bit_is_clear( PING, PING2); // Wait TXE# ready to write
+        PORTC = adc_high; // Write ADC high byte data
+        SETBIT( PORTG, PG1); // WR - High level
+        CLEARBIT( PORTG, PG1); // WR - Low level
 
         // next ADC strobe
-	    CLEARBIT(PORTE, PE3);
-  	    SETBIT(PORTE, PE3);
+        CLEARBIT(PORTE, PE3);
+        SETBIT(PORTE, PE3);
       }
-  	  // Stop timer/counter-2
-  	  CLEARBITS( TCCR2, _BV(CS22) | _BV(CS20));
+      // Stop timer/counter-2
+      CLEARBITS( TCCR2, _BV(CS22) | _BV(CS20));
 
-   	  CLEARBIT( PORTB, PB3); // MEGA_K1 - low
-   	  // 100 ms timer delay
+      CLEARBIT( PORTB, PB3); // MEGA_K1 - low
+      // 100 ms timer delay
       TCNT2 = 0;
       SETBIT( TIFR, OCF2);
       SETBITS( TCCR2, _BV(CS22) | _BV(CS20));
       while (state >= STATE_CHARGE && state < STATE_IDLE)
       {
         loop_until_bit_is_set(PINE, PINE5); // wait for ADC data is ready
+        uint8_t adc_low = PINA, adc_high = PINF;
 
         loop_until_bit_is_clear( PING, PING2); // Wait TXE# ready to write
-	    PORTC = PINA; // Write ADC low byte data
-  	    SETBIT( PORTG, PG1); // WR - High level
-  	    CLEARBIT( PORTG, PG1); // WR - Low level
+        PORTC = adc_low; // Write ADC low byte data
+        SETBIT( PORTG, PG1); // WR - High level
+        CLEARBIT( PORTG, PG1); // WR - Low level
 
-  	    loop_until_bit_is_clear( PING, PING2); // Wait TXE# ready to write
-  	    PORTC = PINF; // Write ADC high byte data
-  	    SETBIT( PORTG, PG1); // WR - High level
-  	    CLEARBIT( PORTG, PG1); // WR - Low level
+        loop_until_bit_is_clear( PING, PING2); // Wait TXE# ready to write
+        PORTC = adc_high; // Write ADC high byte data
+        SETBIT( PORTG, PG1); // WR - High level
+        CLEARBIT( PORTG, PG1); // WR - Low level
 
         // next ADC strobe
-	    CLEARBIT(PORTE, PE3);
-  	    SETBIT(PORTE, PE3);
+        CLEARBIT(PORTE, PE3);
+        SETBIT(PORTE, PE3);
       }
-  	  // Stop timer/counter-2
-  	  CLEARBITS( TCCR2, _BV(CS22) | _BV(CS20));
+      // Stop timer/counter-2
+      CLEARBITS( TCCR2, _BV(CS22) | _BV(CS20));
 
       SETBIT( PORTB, PB4); // MEGA_K2 - high
       // 100 ms timer delay
@@ -336,25 +409,26 @@ int main(int argc, char** argv)
       while (state >= STATE_IDLE && state < STATE_DISCHARGE)
       {
         loop_until_bit_is_set(PINE, PINE5); // wait for ADC data is ready
+        uint8_t adc_low = PINA, adc_high = PINF;
 
         loop_until_bit_is_clear( PING, PING2); // Wait TXE# ready to write
-	    PORTC = PINA; // Write ADC low byte data
-  	    SETBIT( PORTG, PG1); // WR - High level
-  	    CLEARBIT( PORTG, PG1); // WR - Low level
+        PORTC = adc_low; // Write ADC low byte data
+        SETBIT( PORTG, PG1); // WR - High level
+        CLEARBIT( PORTG, PG1); // WR - Low level
 
-  	    loop_until_bit_is_clear( PING, PING2); // Wait TXE# ready to write
-  	    PORTC = PINF; // Write ADC high byte data
-  	    SETBIT( PORTG, PG1); // WR - High level
-  	    CLEARBIT( PORTG, PG1); // WR - Low level
+        loop_until_bit_is_clear( PING, PING2); // Wait TXE# ready to write
+        PORTC = adc_high; // Write ADC high byte data
+        SETBIT( PORTG, PG1); // WR - High level
+        CLEARBIT( PORTG, PG1); // WR - Low level
 
         // next ADC strobe
-	    CLEARBIT(PORTE, PE3);
-  	    SETBIT(PORTE, PE3);
+        CLEARBIT(PORTE, PE3);
+        SETBIT(PORTE, PE3);
       }
       CLEARBIT( PORTB, PB4); // MEGA_K2 - low
 
-  	  // Stop timer/counter-2
-  	  CLEARBITS( TCCR2, _BV(CS22) | _BV(CS20));
+      // Stop timer/counter-2
+      CLEARBITS( TCCR2, _BV(CS22) | _BV(CS20));
       SETBIT( PORTD, PD5); // LED-0 high
       for (uint8_t i = 0; i < 100; ++i)
       {
@@ -363,32 +437,57 @@ int main(int argc, char** argv)
           for (uint8_t k = 0; k < 10; ++k)
           {
             loop_until_bit_is_set(PINE, PINE5); // wait for ADC data is ready
+            uint8_t adc_low = PINA, adc_high = PINF;
 
             loop_until_bit_is_clear( PING, PING2); // Wait TXE# ready to write
-	        PORTC = PINA; // Write ADC low byte data
-    	    SETBIT( PORTG, PG1); // WR - High level
-    	    CLEARBIT( PORTG, PG1); // WR - Low level
+            PORTC = adc_low; // Write ADC low byte data
+            SETBIT( PORTG, PG1); // WR - High level
+            CLEARBIT( PORTG, PG1); // WR - Low level
 
-    	    loop_until_bit_is_clear( PING, PING2); // Wait TXE# ready to write
-    	    PORTC = PINF; // Write ADC high byte data
-    	    SETBIT( PORTG, PG1); // WR - High level
-    	    CLEARBIT( PORTG, PG1); // WR - Low level
+            loop_until_bit_is_clear( PING, PING2); // Wait TXE# ready to write
+            PORTC = adc_high; // Write ADC high byte data
+            SETBIT( PORTG, PG1); // WR - High level
+            CLEARBIT( PORTG, PG1); // WR - Low level
 
             // next ADC strobe
-	        CLEARBIT(PORTE, PE3);
-    	    SETBIT(PORTE, PE3);
-    	  }
-    	}
+            CLEARBIT(PORTE, PE3);
+            SETBIT(PORTE, PE3);
+          }
+        }
       }
       state = STATE_BEGIN;
       CLEARBIT( PORTD, PD5); // LED-0 low
       PORTA = 0x00; // PORTA - HiZ
       PORTF = 0x00; // PORTF - HiZ
-      PORTC = 0x00; // Port C - HiZ
+      PORTC = 0x00; // PORTC - HiZ
       DDRC = 0x00;
       CLEARBIT( PORTE, PE2); // Stop ADC
       CLEARBIT( PORTD, PD7); // LED-1 low
       ft245_write_rom_string_number(3); // Finish
+      code = 'N';
+      break;
+    case 'y': // K1 low
+      CLEARBIT( PORTB, PB3); // MEGA_K1 - low
+      ft245_write_char('y');
+      ft245_write_rom_string_number(0); // OK
+      code = 'N';
+      break;
+    case 'Y': // K1 high
+      SETBIT( PORTB, PB3); // MEGA_K1 - high
+      ft245_write_char('Y');
+      ft245_write_rom_string_number(0); // OK
+      code = 'N';
+      break;
+    case 'z': // K2 low
+      CLEARBIT( PORTB, PB4); // MEGA_K2 - low
+      ft245_write_char('z');
+      ft245_write_rom_string_number(0); // OK
+      code = 'N';
+      break;
+    case 'Z': // K2 high
+      ft245_write_char('Z');
+      ft245_write_rom_string_number(0); // OK
+      SETBIT( PORTB, PB4); // MEGA_K2 - high
       code = 'N';
       break;
     case 'N':
@@ -406,7 +505,6 @@ void init(void)
 
   // PORTA - HiZ, ADC low byte, use PINA to get a value
   // PORTF - HiZ, ADC high byte, use PINF to get a value
-
   SETBIT( DDRE, DDE2); // PE2 - output, low, ADC start signal
   SETBIT( DDRE, DDE3); // PE3 - output
   SETBIT( PORTE, PE3); // PE3 - high
@@ -427,7 +525,16 @@ void init(void)
   SETBIT( PORTE, PE7); // PE7 - input, INT7, NCU (extraction cycle begins)
 
   SETBIT( DDRD, DDD5); // PD5 - output, LED-0
+  SETBIT( PORTD, PD6); // PD6 - input, external counter T1
   SETBIT( DDRD, DDD7); // PD7 - output, LED-1
+
+  // Timer/counter-1 -- T1 external clock
+  // enable timer/counter-1 external clock source rising edge and normal mode
+  SETBITS( TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10));
+  // enable timer/counter-1 overflow interrupt
+  SETBIT( TIMSK, TOIE1);
+  // reset timer/counter-1 overflow interrupt
+  SETBIT( TIFR, TOV1);
 
   // initialize timer/counter-2
   // TCNT2 = 0;
@@ -444,7 +551,7 @@ void init(void)
   // initialize timer/counter-3
   // TCNT3 = 0;
   // initialize compare value
-  OCR3A = (uint16_t)VALUE; // 0.25 Hz
+  OCR3A = (uint16_t)VALUE; // 0.5 Hz
   // enable timer/counter-3 CTC mode, 1024 prescaler
 //  SETBITS( TCCR3B, _BV(WGM32) | _BV(CS32) | _BV(CS30));
   SETBIT( TCCR3B, WGM32);
@@ -474,8 +581,8 @@ void init(void)
 
 void ft245_write_char(uint8_t c)
 {
-  PORTC = 0x00; // Port C - Output
-  DDRC = 0xFF;
+//  PORTC = 0x00; // PORTC - Output
+  DDRC = 0xFF; // PORTC - Output
 
   loop_until_bit_is_clear( PING, PING2); // Wait TXE# ready to write
   PORTC = c; // Write data
@@ -484,7 +591,7 @@ void ft245_write_char(uint8_t c)
   CLEARBIT( PORTG, PG1); // WR - Low level
 //  _delay_us(0.05); // T8 time FT245 FIFO write cycle
 
-  PORTC = 0x00; // Port C - HiZ
+  PORTC = 0x00; // PORTC - HiZ
   DDRC = 0x00;
 }
 
@@ -496,20 +603,45 @@ void ft245_write_rom_string_number(uint8_t num)
 
 void ft245_write_rom_string(PGM_P str)
 {
-  PORTC = 0x00; // Port C - Output
-  DDRC = 0xFF;
+//  PORTC = 0x00; // PORTC - Output
+  DDRC = 0xFF; // PORTC - Output
 
   for (char c = pgm_read_byte(str); c; ++str, c = pgm_read_byte(str))
   {
     loop_until_bit_is_clear( PING, PING2); // Wait TXE# ready to write
-    PORTC = c; // Write data
+    PORTC = (uint8_t)c; // Write data
     SETBIT( PORTG, PG1); // WR - High level
 //    _delay_us(0.07); // T7+T9 time FT245 FIFO write cycle
     CLEARBIT( PORTG, PG1); // WR - Low level
 //    _delay_us(0.05); // T8 time FT245 FIFO write cycle
   }
 
-  PORTC = 0x00; // Port C - HiZ
+  PORTC = 0x00; // PORTC - HiZ
   DDRC = 0x00;
 }
 
+void delay_mul_10ms(uint8_t mul)
+{
+  for (uint8_t i = 0; i < mul; ++i)
+  {
+    _delay_ms(10.);
+  }
+}
+
+void set_t1_counter(uint16_t c)
+{
+  uint8_t sreg = SREG;
+  cli();
+  TCNT1 = c;
+  SREG = sreg;
+}
+/*
+uint16_t get_t1_counter(void)
+{
+  uint8_t sreg = SREG;
+  cli();
+  uint16_t c = TCNT1;
+  SREG = sreg;
+  return c;
+}
+*/

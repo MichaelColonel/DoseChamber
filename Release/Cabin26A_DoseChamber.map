@@ -2,6 +2,8 @@ Archive member included to satisfy reference by file (symbol)
 
 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
                               /usr/lib64/gcc/avr/10.2.0/../../../../avr/lib/avr5/crtatmega64.o (exit)
+/usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
+                              ./main.o (__tablejump2__)
 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
                               ./main.o (__do_copy_data)
 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
@@ -128,7 +130,7 @@ END GROUP
 .rela.plt
  *(.rela.plt)
 
-.text           0x0000000000000000      0x626
+.text           0x0000000000000000      0x78a
  *(.vectors)
  .vectors       0x0000000000000000       0x8c /usr/lib64/gcc/avr/10.2.0/../../../../avr/lib/avr5/crtatmega64.o
                 0x0000000000000000                __vectors
@@ -181,14 +183,14 @@ END GROUP
  .init2         0x00000000000000a8        0xc /usr/lib64/gcc/avr/10.2.0/../../../../avr/lib/avr5/crtatmega64.o
  *(.init2)
  *(.init3)
- .init3         0x00000000000000b4       0x92 ./main.o
+ .init3         0x00000000000000b4       0xa6 ./main.o
                 0x00000000000000b4                init
  *(.init3)
  *(.init4)
- .init4         0x0000000000000146       0x16 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
-                0x0000000000000146                __do_copy_data
- .init4         0x000000000000015c       0x10 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
-                0x000000000000015c                __do_clear_bss
+ .init4         0x000000000000015a       0x16 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+                0x000000000000015a                __do_copy_data
+ .init4         0x0000000000000170       0x10 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+                0x0000000000000170                __do_clear_bss
  *(.init4)
  *(.init5)
  *(.init5)
@@ -199,110 +201,129 @@ END GROUP
  *(.init8)
  *(.init8)
  *(.init9)
- .init9         0x000000000000016c        0x8 /usr/lib64/gcc/avr/10.2.0/../../../../avr/lib/avr5/crtatmega64.o
+ .init9         0x0000000000000180        0x8 /usr/lib64/gcc/avr/10.2.0/../../../../avr/lib/avr5/crtatmega64.o
  *(.init9)
  *(.text)
- .text          0x0000000000000174        0x4 /usr/lib64/gcc/avr/10.2.0/../../../../avr/lib/avr5/crtatmega64.o
-                0x0000000000000174                __vector_22
-                0x0000000000000174                __vector_28
-                0x0000000000000174                __vector_1
-                0x0000000000000174                __vector_32
-                0x0000000000000174                __vector_34
-                0x0000000000000174                __vector_24
-                0x0000000000000174                __vector_12
-                0x0000000000000174                __bad_interrupt
-                0x0000000000000174                __vector_6
-                0x0000000000000174                __vector_31
-                0x0000000000000174                __vector_3
-                0x0000000000000174                __vector_23
-                0x0000000000000174                __vector_30
-                0x0000000000000174                __vector_25
-                0x0000000000000174                __vector_11
-                0x0000000000000174                __vector_13
-                0x0000000000000174                __vector_17
-                0x0000000000000174                __vector_19
-                0x0000000000000174                __vector_27
-                0x0000000000000174                __vector_5
-                0x0000000000000174                __vector_33
-                0x0000000000000174                __vector_4
-                0x0000000000000174                __vector_2
-                0x0000000000000174                __vector_21
-                0x0000000000000174                __vector_15
-                0x0000000000000174                __vector_29
-                0x0000000000000174                __vector_14
-                0x0000000000000174                __vector_10
-                0x0000000000000174                __vector_16
-                0x0000000000000174                __vector_18
-                0x0000000000000174                __vector_20
- .text          0x0000000000000178        0x0 ./main.o
- .text          0x0000000000000178        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
- .text          0x0000000000000178        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
- .text          0x0000000000000178        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
-                0x0000000000000178                . = ALIGN (0x2)
+ .text          0x0000000000000188        0x4 /usr/lib64/gcc/avr/10.2.0/../../../../avr/lib/avr5/crtatmega64.o
+                0x0000000000000188                __vector_22
+                0x0000000000000188                __vector_28
+                0x0000000000000188                __vector_1
+                0x0000000000000188                __vector_32
+                0x0000000000000188                __vector_34
+                0x0000000000000188                __vector_24
+                0x0000000000000188                __vector_12
+                0x0000000000000188                __bad_interrupt
+                0x0000000000000188                __vector_6
+                0x0000000000000188                __vector_31
+                0x0000000000000188                __vector_3
+                0x0000000000000188                __vector_23
+                0x0000000000000188                __vector_30
+                0x0000000000000188                __vector_25
+                0x0000000000000188                __vector_11
+                0x0000000000000188                __vector_13
+                0x0000000000000188                __vector_17
+                0x0000000000000188                __vector_19
+                0x0000000000000188                __vector_27
+                0x0000000000000188                __vector_5
+                0x0000000000000188                __vector_33
+                0x0000000000000188                __vector_4
+                0x0000000000000188                __vector_2
+                0x0000000000000188                __vector_21
+                0x0000000000000188                __vector_15
+                0x0000000000000188                __vector_29
+                0x0000000000000188                __vector_10
+                0x0000000000000188                __vector_16
+                0x0000000000000188                __vector_18
+                0x0000000000000188                __vector_20
+ .text          0x000000000000018c        0x0 ./main.o
+ .text          0x000000000000018c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
+ .text          0x000000000000018c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
+ .text          0x000000000000018c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+ .text          0x000000000000018c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+                0x000000000000018c                . = ALIGN (0x2)
  *(.text.*)
  .text.ft245_write_char
-                0x0000000000000178       0x2a ./main.o
+                0x000000000000018c       0x28 ./main.o
  .text.ft245_write_rom_string_number
-                0x00000000000001a2       0x46 ./main.o
+                0x00000000000001b4       0x44 ./main.o
+ .text.delay_mul_10ms
+                0x00000000000001f8       0x16 ./main.o
+ .text.__vector_14
+                0x000000000000020e       0x22 ./main.o
+                0x000000000000020e                __vector_14
  .text.__vector_9
-                0x00000000000001e8       0x22 ./main.o
-                0x00000000000001e8                __vector_9
+                0x0000000000000230       0x22 ./main.o
+                0x0000000000000230                __vector_9
  .text.__vector_26
-                0x000000000000020a       0x20 ./main.o
-                0x000000000000020a                __vector_26
+                0x0000000000000252       0x20 ./main.o
+                0x0000000000000252                __vector_26
  .text.__vector_7
-                0x000000000000022a       0x62 ./main.o
-                0x000000000000022a                __vector_7
+                0x0000000000000272       0x84 ./main.o
+                0x0000000000000272                __vector_7
  .text.__vector_8
-                0x000000000000028c       0x48 ./main.o
-                0x000000000000028c                __vector_8
+                0x00000000000002f6       0x48 ./main.o
+                0x00000000000002f6                __vector_8
  .text.startup.main
-                0x00000000000002d4      0x34e ./main.o
-                0x00000000000002d4                main
+                0x000000000000033e      0x408 ./main.o
+                0x000000000000033e                main
  .text.libgcc.mul
-                0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
+                0x0000000000000746        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
  .text.libgcc.div
-                0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
- .text.libgcc   0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
+                0x0000000000000746        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
+ .text.libgcc   0x0000000000000746        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
  .text.libgcc.prologue
-                0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
+                0x0000000000000746        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
  .text.libgcc.builtins
-                0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
+                0x0000000000000746        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
  .text.libgcc.fmul
-                0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
+                0x0000000000000746        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
  .text.libgcc.fixed
-                0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
+                0x0000000000000746        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
  .text.libgcc.mul
-                0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+                0x0000000000000746        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
  .text.libgcc.div
-                0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
- .text.libgcc   0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+                0x0000000000000746        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
+ .text.libgcc   0x0000000000000746        0xc /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
+                0x0000000000000746                __tablejump2__
  .text.libgcc.prologue
-                0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+                0x0000000000000752        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
  .text.libgcc.builtins
-                0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+                0x0000000000000752        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
  .text.libgcc.fmul
-                0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+                0x0000000000000752        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
  .text.libgcc.fixed
-                0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+                0x0000000000000752        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
  .text.libgcc.mul
-                0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+                0x0000000000000752        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
  .text.libgcc.div
-                0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
- .text.libgcc   0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+                0x0000000000000752        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+ .text.libgcc   0x0000000000000752        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
  .text.libgcc.prologue
-                0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+                0x0000000000000752        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
  .text.libgcc.builtins
-                0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+                0x0000000000000752        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
  .text.libgcc.fmul
-                0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+                0x0000000000000752        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
  .text.libgcc.fixed
-                0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
-                0x0000000000000622                . = ALIGN (0x2)
+                0x0000000000000752        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+ .text.libgcc.mul
+                0x0000000000000752        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+ .text.libgcc.div
+                0x0000000000000752        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+ .text.libgcc   0x0000000000000752        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+ .text.libgcc.prologue
+                0x0000000000000752        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+ .text.libgcc.builtins
+                0x0000000000000752        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+ .text.libgcc.fmul
+                0x0000000000000752        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+ .text.libgcc.fixed
+                0x0000000000000752        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+                0x0000000000000752                . = ALIGN (0x2)
  *(.fini9)
- .fini9         0x0000000000000622        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
-                0x0000000000000622                exit
-                0x0000000000000622                _exit
+ .fini9         0x0000000000000752        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
+                0x0000000000000752                exit
+                0x0000000000000752                _exit
  *(.fini9)
  *(.fini8)
  *(.fini8)
@@ -321,22 +342,25 @@ END GROUP
  *(.fini1)
  *(.fini1)
  *(.fini0)
- .fini0         0x0000000000000622        0x4 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
+ .fini0         0x0000000000000752        0x4 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
  *(.fini0)
  *(.hightext)
  *(.hightext*)
  *(.progmemx.*)
-                0x0000000000000626                . = ALIGN (0x2)
+                0x0000000000000756                . = ALIGN (0x2)
  *(.jumptables)
  *(.jumptables*)
-                0x0000000000000626                _etext = .
+ .jumptables.gcc.main
+                0x0000000000000756       0x34 ./main.o
+                0x000000000000078a                _etext = .
 
-.data           0x0000000000800100        0x2 load address 0x0000000000000626
+.data           0x0000000000800100        0x2 load address 0x000000000000078a
                 0x0000000000800100                PROVIDE (__data_start = .)
  *(.data)
  .data          0x0000000000800100        0x0 /usr/lib64/gcc/avr/10.2.0/../../../../avr/lib/avr5/crtatmega64.o
  .data          0x0000000000800100        0x0 ./main.o
  .data          0x0000000000800100        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
+ .data          0x0000000000800100        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
  .data          0x0000000000800100        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
  .data          0x0000000000800100        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
  *(.data*)
@@ -351,27 +375,30 @@ END GROUP
                 0x0000000000800102                _edata = .
                 0x0000000000800102                PROVIDE (__data_end = .)
 
-.bss            0x0000000000800102        0x1
+.bss            0x0000000000800102        0x2
                 0x0000000000800102                PROVIDE (__bss_start = .)
  *(.bss)
  .bss           0x0000000000800102        0x0 /usr/lib64/gcc/avr/10.2.0/../../../../avr/lib/avr5/crtatmega64.o
  .bss           0x0000000000800102        0x0 ./main.o
  .bss           0x0000000000800102        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
+ .bss           0x0000000000800102        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
  .bss           0x0000000000800102        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
  .bss           0x0000000000800102        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
  *(.bss*)
- .bss.state     0x0000000000800102        0x1 ./main.o
-                0x0000000000800102                state
+ .bss.t1ovf     0x0000000000800102        0x1 ./main.o
+                0x0000000000800102                t1ovf
+ .bss.state     0x0000000000800103        0x1 ./main.o
+                0x0000000000800103                state
  *(COMMON)
-                0x0000000000800103                PROVIDE (__bss_end = .)
-                0x0000000000000626                __data_load_start = LOADADDR (.data)
-                0x0000000000000628                __data_load_end = (__data_load_start + SIZEOF (.data))
+                0x0000000000800104                PROVIDE (__bss_end = .)
+                0x000000000000078a                __data_load_start = LOADADDR (.data)
+                0x000000000000078c                __data_load_end = (__data_load_start + SIZEOF (.data))
 
-.noinit         0x0000000000800103        0x0
+.noinit         0x0000000000800104        0x0
                 [!provide]                        PROVIDE (__noinit_start = .)
  *(.noinit .noinit.* .gnu.linkonce.n.*)
                 [!provide]                        PROVIDE (__noinit_end = .)
-                0x0000000000800103                _end = .
+                0x0000000000800104                _end = .
                 [!provide]                        PROVIDE (__heap_start = .)
 
 .eeprom         0x0000000000810000        0x0
@@ -433,38 +460,43 @@ END GROUP
 .debug_sfnames
  *(.debug_sfnames)
 
-.debug_aranges  0x0000000000000000       0x60
+.debug_aranges  0x0000000000000000       0x80
  *(.debug_aranges)
  .debug_aranges
                 0x0000000000000000       0x20 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
  .debug_aranges
-                0x0000000000000020       0x20 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+                0x0000000000000020       0x20 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
  .debug_aranges
-                0x0000000000000040       0x20 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+                0x0000000000000040       0x20 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+ .debug_aranges
+                0x0000000000000060       0x20 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
 
 .debug_pubnames
  *(.debug_pubnames)
 
-.debug_info     0x0000000000000000      0x933
+.debug_info     0x0000000000000000      0x9c4
  *(.debug_info .gnu.linkonce.wi.*)
  .debug_info    0x0000000000000000      0x780 /usr/lib64/gcc/avr/10.2.0/../../../../avr/lib/avr5/crtatmega64.o
  .debug_info    0x0000000000000780       0x91 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
- .debug_info    0x0000000000000811       0x91 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
- .debug_info    0x00000000000008a2       0x91 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+ .debug_info    0x0000000000000811       0x91 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
+ .debug_info    0x00000000000008a2       0x91 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+ .debug_info    0x0000000000000933       0x91 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
 
-.debug_abbrev   0x0000000000000000      0x754
+.debug_abbrev   0x0000000000000000      0x768
  *(.debug_abbrev)
  .debug_abbrev  0x0000000000000000      0x718 /usr/lib64/gcc/avr/10.2.0/../../../../avr/lib/avr5/crtatmega64.o
  .debug_abbrev  0x0000000000000718       0x14 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
- .debug_abbrev  0x000000000000072c       0x14 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
- .debug_abbrev  0x0000000000000740       0x14 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+ .debug_abbrev  0x000000000000072c       0x14 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
+ .debug_abbrev  0x0000000000000740       0x14 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+ .debug_abbrev  0x0000000000000754       0x14 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
 
-.debug_line     0x0000000000000000      0x15e
+.debug_line     0x0000000000000000      0x1ca
  *(.debug_line .debug_line.* .debug_line_end)
  .debug_line    0x0000000000000000       0x1d /usr/lib64/gcc/avr/10.2.0/../../../../avr/lib/avr5/crtatmega64.o
  .debug_line    0x000000000000001d       0x66 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
- .debug_line    0x0000000000000083       0x6f /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
- .debug_line    0x00000000000000f2       0x6c /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+ .debug_line    0x0000000000000083       0x6c /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
+ .debug_line    0x00000000000000ef       0x6f /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+ .debug_line    0x000000000000015e       0x6c /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
 
 .debug_frame
  *(.debug_frame)
