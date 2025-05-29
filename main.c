@@ -31,6 +31,7 @@
 #include <util/atomic.h>
 #include <util/delay.h>
 #include <util/crc16.h>
+#include <util/twi.h> // for I2C
 
 #include <ctype.h>
 #include <stdint.h>
@@ -38,6 +39,8 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdbool.h>
+
+#include "i2cmaster.h"
 
 #define SETBITS( REG, BITS)                 ((REG) |= (BITS))
 #define CLEARBITS( REG, BITS)              ((REG) &= ~(BITS))
@@ -63,6 +66,11 @@
 #define CALC_VALUE( P, F)               (F_CPU / (2UL * (P) * (F)) - 1)
 #define SAMPLES                                                100000UL
 
+// HP206C I2C slave address
+#define HP206C_I2C_SLA                                             0xEC
+#define HP206C_I2C_READ                      (HP206C_I2C_SLA + TW_READ)
+#define HP206C_I2C_WRITE                    (HP206C_I2C_SLA + TW_WRITE)
+
 const char OK_string[] PROGMEM = "OK";
 const char NO_string[] PROGMEM = "NO";
 const char Start_string[] PROGMEM = "Start";
@@ -85,6 +93,8 @@ enum ChargeStateType {
 volatile uint8_t code = 'N';
 volatile uint8_t state = STATE_BEGIN;
 volatile uint8_t t1ovf = 0; // T1 overflow counter
+static uint8_t comm; // HP206C I2C command
+static uint8_t data; // HP206C I2C data
 
 //volatile uint32_t samples = SAMPLES;
 
@@ -108,7 +118,7 @@ ISR(TIMER2_COMP_vect) // timer/counter-2 compare interrupt
   state++;
 }
 
-// 0.25 Hz Extraction cycle timeout
+// 0.5 Hz Extraction cycle timeout
 ISR(TIMER3_COMPA_vect) // timer/counter-3 compare interrupt
 {
   SETBIT( PORTD, PD7); // LED-1 high
@@ -123,35 +133,55 @@ ISR(INT5_vect) // INT5 interrupt (ADC data ready)
 */
 ISR(INT6_vect) // INT6 interrupt (FT245 - interruption signal)
 {
+  static uint8_t buffer[3];
+  static uint8_t pos;
   PORTC = 0xFF; // PORTC - Input
   DDRC = 0x00;
 
   loop_until_bit_is_clear( PINE, PINE6); // Wait RXF# ready to read
   CLEARBIT( PORTG, PG0); // RD# - Low level
   _delay_us(0.1); // T1+T3 time FT245 FIFO read cycle
-  uint8_t data = PINC; // Read data
+  buffer[pos++] = PINC; // Read data
   SETBIT( PORTG, PG0);  // RD# - High level
   _delay_us(0.15); // T2 time FT245 FIFO read cycle
   PORTC = 0x00; // Port C - HiZ
-  switch (data)
+  if (pos == 3)
   {
-  case 'a': // Start acquisition
-  case 'B': // Start test acquisition
-  case 'C': // T1 Counter
-  case 'T': // Enable timer
-  case 't': // Disable timer
-  case 'E': // Enable external start
-  case 'e': // Disable external start
-  case 'y': // K1 low
-  case 'Y': // K1 high
-  case 'z': // K2 low
-  case 'Z': // K2 high
-  case 'X': // Test data
-    code = data;
-    break;
-  default:
-    code = 'N';
-    break;
+    switch (buffer[0])
+    {
+    case '1': // Type-1 command for HP206C (write command)
+    case '3': // Type-3 command for HP206C (read register value)
+      code = buffer[0];
+      comm = buffer[1]; // Type-1: command. Type-3: register address.
+      break;
+    case '2': // Type-2 command for HP206C (write register value)
+    case '4': // Type-4 command for HP206C with 3-byte or 6-byte ADC data output
+      code = buffer[0];
+      comm = buffer[1]; // Type-2: register address. Type-4: command.
+      data = buffer[2]; // Type-2: register value. Type-4: 3 or 6.
+      break;
+    case 'a': // Start acquisition
+    case 'B': // Start test acquisition
+    case 'C': // T1 Counter
+    case 'T': // Enable timer
+    case 't': // Disable timer
+    case 'E': // Enable external start
+    case 'e': // Disable external start
+    case 'y': // K1 low
+    case 'Y': // K1 high
+    case 'z': // K2 low
+    case 'Z': // K2 high
+    case 'X': // Test data
+    case 'r': // I2C reset
+    case 'c': // I2C start ADC convert
+    case 'g': // I2C get temperature and pressure
+      code = buffer[0];
+      break;
+    default:
+      code = 'N';
+      break;
+    }
+    pos = 0;
   }
 }
 
@@ -177,12 +207,103 @@ int main(int argc, char** argv)
 
     switch (cmd)
     {
+    case '1':
+      {
+    	uint8_t res;
+    	res = i2c_start(HP206C_I2C_WRITE); // set device address and write mode
+    	if (!res)
+    	{
+    	  res = i2c_write(comm); // write command
+    	}
+    	i2c_stop();
+        ft245_write_char('1');
+        ft245_write_rom_string_number(res); // OK or NO
+      }
+      code = 'N';
+      break;
+    case '2':
+      {
+    	uint8_t res;
+    	res = i2c_start(HP206C_I2C_WRITE); // set device address and write mode
+    	if (!res)
+    	{
+    	  res = i2c_write(comm); // write register address
+    	  if (!res)
+    	  {
+    	    res = i2c_write(data); // write register value
+    	  }
+    	}
+    	i2c_stop();
+        ft245_write_char('2');
+        ft245_write_rom_string_number(res); // OK or NO
+      }
+      code = 'N';
+      break;
+    case '3':
+      {
+    	uint8_t res, ret = 0;
+    	res = i2c_start(HP206C_I2C_WRITE); // set device address and write mode
+    	if (!res)
+    	{
+    	  res = i2c_write(comm); // write register address
+          res = i2c_rep_start(HP206C_I2C_READ); // set device address and read mode
+          ret = i2c_readNak(); // read register value
+    	}
+    	i2c_stop();
+        ft245_write_char('3');
+        ft245_write_char(ret);
+        ft245_write_rom_string_number(res); // OK or NO
+      }
+      code = 'N';
+      break;
+    case '4':
+      {
+    	uint8_t res, adc;
+    	res = i2c_start(HP206C_I2C_WRITE); // set device address and write mode
+    	if (!res)
+    	{
+    	  res = i2c_write(comm); // write ADC command
+          res = i2c_rep_start(HP206C_I2C_READ); // set device address and read mode
+          ft245_write_char('4');
+          ft245_write_char(data + '0');
+          adc = i2c_readAck(); // read ADC byte 5 (2 for 3-byte ADC)
+          ft245_write_char(adc);
+          adc = i2c_readAck(); // read ADC byte 4 (1 for 3-byte ADC)
+          ft245_write_char(adc);
+          if (data == 3)
+          {
+            adc = i2c_readNak(); // read ADC byte 0 for 3-byte ADC
+            ft245_write_char(adc);
+          }
+          else if (data == 6)
+          {
+            adc = i2c_readAck(); // read ADC byte 3
+            ft245_write_char(adc);
+            adc = i2c_readAck(); // read ADC byte 2
+            ft245_write_char(adc);
+            adc = i2c_readAck(); // read ADC byte 1
+            ft245_write_char(adc);
+            adc = i2c_readNak(); // read ADC byte 0
+            ft245_write_char(adc);
+          }
+    	}
+    	i2c_stop();
+        ft245_write_rom_string_number(res); // OK or NO
+      }
+      code = 'N';
+      break;
     case 'a': // external start
     case 'A': // external start
       CLEARBIT( PORTB, PB4); // MEGA_K2 - low
       SETBIT( PORTB, PB3); // MEGA_K1 - high
       delay_mul_10ms(50); // 500 ms
       CLEARBIT( PORTB, PB3); // MEGA_K1 - low
+      // T1 external counter
+      CLEARBITS( TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10)); // stop T1 external counter
+      t1ovf = 0;
+      set_t1_counter(0);
+      SETBIT( TIFR, TOV1); // reset TIMER1_TOV interrupt
+      SETBITS( TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10)); // start T1 external counter
       ft245_write_rom_string_number(2); // Start
       PORTA = 0xFF; // PORTA - input
       PORTF = 0xFF; // PORTF - input
@@ -220,6 +341,7 @@ int main(int argc, char** argv)
       PORTF = 0x00; // PORTF - HiZ
       PORTC = 0x00; // PORTC - HiZ
       DDRC = 0x00;
+      CLEARBITS( TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10)); // Stop T1
       CLEARBIT( PORTE, PE2); // Stop ADC
       ft245_write_rom_string_number(3); // Finish
       CLEARBIT( PORTD, PD7); // LED-1 low
@@ -273,13 +395,13 @@ int main(int argc, char** argv)
       break;
     case 'C':
       {
-        CLEARBITS( TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10));
-        t1ovf = 0;
-        set_t1_counter(0);
-        SETBIT( TIFR, TOV1);
-        SETBITS( TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10));
-        delay_mul_10ms(100); // 1000 ms
-        CLEARBITS( TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10));
+//        CLEARBITS( TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10));
+//        t1ovf = 0;
+//        set_t1_counter(0);
+//        SETBIT( TIFR, TOV1);
+//        SETBITS( TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10));
+//        delay_mul_10ms(100); // 1000 ms
+//        CLEARBITS( TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10));
         ft245_write_char('C');
         ft245_write_char(TCNT1L);
         ft245_write_char(TCNT1H);
@@ -490,6 +612,37 @@ int main(int argc, char** argv)
       SETBIT( PORTB, PB4); // MEGA_K2 - high
       code = 'N';
       break;
+    case 'r':
+      {
+    	uint8_t res;
+    	res = i2c_start(HP206C_I2C_SLA + TW_WRITE);
+    	if (!res)
+    	{
+    	  res = i2c_write(0x06); // .SOFT_RST
+    	  res = i2c_readAck();
+    	}
+    	i2c_stop();
+        ft245_write_char('r');
+        ft245_write_rom_string_number(res); // OK
+      }
+      code = 'N';
+      break;
+    case 'c':
+      {
+      	uint8_t res;
+      	res = i2c_start(HP206C_I2C_SLA + TW_WRITE);
+      	if (!res)
+      	{
+      	  uint8_t command = 0x4C; // .ADC_CVT OSR=512 (011), CHNL = pressure and temp (00)
+      	  res = i2c_write(command);
+      	  res = i2c_readAck();
+      	}
+    	i2c_stop();
+        ft245_write_char('r');
+        ft245_write_rom_string_number(res); // OK
+      }
+      code = 'N';
+      break;
     case 'N':
     default:
       break;
@@ -570,11 +723,13 @@ void init(void)
   SETBITS( EICRB, _BV(ISC61) | _BV(ISC71));
   // Reset interrupts
 //  SETBITS( EIFR, _BV(INTF5) | _BV(INTF6) | _BV(INTF7));
-  SETBITS( EIFR, _BV(INTF6) | _BV(INTF7));
+//  SETBITS( EIFR, _BV(INTF6) | _BV(INTF7));
   // INT5, INT6, INT7 interrupt enable
 //  SETBITS( EIMSK, _BV(INT5) | _BV(INT6) | _BV(INT7));
   SETBITS( EIMSK, _BV(INT6) | _BV(INT7));
 
+  // I2C
+  i2c_init();
   // Global interrupts enabled
   sei();
 }
