@@ -151,14 +151,14 @@ ISR(INT6_vect) // INT6 interrupt (FT245 - interruption signal)
     {
     case '1': // Type-1 command for HP206C (write command)
     case '3': // Type-3 command for HP206C (read register value)
+    case '4': // Type-4 command for HP206C (read 3-byte or 6-byte ADC data)
       code = buffer[0];
-      comm = buffer[1]; // Type-1: command. Type-3: register address.
+      comm = buffer[1]; // Type-1, Type-4: command. Type-3: register address.
       break;
     case '2': // Type-2 command for HP206C (write register value)
-    case '4': // Type-4 command for HP206C with 3-byte or 6-byte ADC data output
       code = buffer[0];
-      comm = buffer[1]; // Type-2: register address. Type-4: command.
-      data = buffer[2]; // Type-2: register value. Type-4: 3 or 6.
+      comm = buffer[1]; // register address
+      data = buffer[2]; // register value
       break;
     case 'a': // Start acquisition
     case 'B': // Start test acquisition
@@ -258,36 +258,39 @@ int main(int argc, char** argv)
       break;
     case '4':
       {
-    	uint8_t res, adc;
+    	uint8_t res, adc[6] = {};
+    	uint8_t chnl = comm & 0x03; // 2-bit channel parameters
     	res = i2c_start(HP206C_I2C_WRITE); // set device address and write mode
     	if (!res)
     	{
     	  res = i2c_write(comm); // write ADC command
           res = i2c_rep_start(HP206C_I2C_READ); // set device address and read mode
-          ft245_write_char('4');
-          ft245_write_char(data + '0');
-          adc = i2c_readAck(); // read ADC byte 5 (2 for 3-byte ADC)
-          ft245_write_char(adc);
-          adc = i2c_readAck(); // read ADC byte 4 (1 for 3-byte ADC)
-          ft245_write_char(adc);
-          if (data == 3)
+          adc[0] = i2c_readAck(); // read ADC byte 2 (5)
+          adc[1] = i2c_readAck(); // read ADC byte 1 (4)
+          if (chnl) // temperature channel (1 channel, last byte)
           {
-            adc = i2c_readNak(); // read ADC byte 0 for 3-byte ADC
-            ft245_write_char(adc);
+            adc[2] = i2c_readNak(); // read ADC byte 0
           }
-          else if (data == 6)
+          else // sensor pressure and temperature channel (2 channels, four bytes)
           {
-            adc = i2c_readAck(); // read ADC byte 3
-            ft245_write_char(adc);
-            adc = i2c_readAck(); // read ADC byte 2
-            ft245_write_char(adc);
-            adc = i2c_readAck(); // read ADC byte 1
-            ft245_write_char(adc);
-            adc = i2c_readNak(); // read ADC byte 0
-            ft245_write_char(adc);
+            adc[2] = i2c_readAck(); // read ADC byte 3
+            adc[3] = i2c_readAck(); // read ADC byte 2
+            adc[4] = i2c_readAck(); // read ADC byte 1
+            adc[5] = i2c_readNak(); // read ADC byte 0
           }
     	}
     	i2c_stop();
+    	ft245_write_char('4');
+    	ft245_write_char(chnl + '0');
+    	ft245_write_char(adc[0]);
+    	ft245_write_char(adc[1]);
+    	ft245_write_char(adc[2]);
+    	if (!chnl)
+    	{
+          ft245_write_char(adc[3]);
+          ft245_write_char(adc[4]);
+          ft245_write_char(adc[5]);
+    	}
         ft245_write_rom_string_number(res); // OK or NO
       }
       code = 'N';
@@ -721,12 +724,12 @@ void init(void)
   // INT5 rising edge interrupt
 //  SETBITS( EICRB, _BV(ISC51) | _BV(ISC50) | _BV(ISC61) | _BV(ISC71));
   SETBITS( EICRB, _BV(ISC61) | _BV(ISC71));
-  // Reset interrupts
-//  SETBITS( EIFR, _BV(INTF5) | _BV(INTF6) | _BV(INTF7));
-//  SETBITS( EIFR, _BV(INTF6) | _BV(INTF7));
   // INT5, INT6, INT7 interrupt enable
 //  SETBITS( EIMSK, _BV(INT5) | _BV(INT6) | _BV(INT7));
   SETBITS( EIMSK, _BV(INT6) | _BV(INT7));
+  // Reset interrupts
+//  SETBITS( EIFR, _BV(INTF5) | _BV(INTF6) | _BV(INTF7));
+  SETBITS( EIFR, _BV(INTF6) | _BV(INTF7));
 
   // I2C
   i2c_init();
