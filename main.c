@@ -95,6 +95,7 @@ volatile uint8_t state = STATE_BEGIN;
 volatile uint8_t t1ovf = 0; // T1 overflow counter
 static uint8_t comm; // HP206C I2C command
 static uint8_t data; // HP206C I2C data
+static uint8_t chnl; // 2-bit channels parameter for ACD_CVT command
 
 //volatile uint32_t samples = SAMPLES;
 
@@ -102,6 +103,9 @@ void init(void) __attribute__((naked,section(".init3")));
 static void ft245_write_rom_string(PGM_P str);
 static void ft245_write_char(uint8_t c);
 static void ft245_write_rom_string_number(uint8_t number);
+static void ft245_write_hp206c_temperature_pressure(uint8_t adc_cvt);
+static void ft245_write_external_counter(void);
+
 static void delay_mul_10ms(uint8_t mul);
 //static uint16_t get_t1_counter(void);
 static void set_t1_counter(uint16_t c);
@@ -208,13 +212,13 @@ int main(int argc, char** argv)
     case '1':
       SETBIT( PORTD, PD5); // LED-0 high
       {
-    	uint8_t res;
-    	res = i2c_start(HP206C_I2C_WRITE); // set device address and write mode
-    	if (!res)
-    	{
-    	  res = i2c_write(comm); // write command
-    	}
-    	i2c_stop();
+        uint8_t res = i2c_start(HP206C_I2C_WRITE); // set device address and write mode
+	if (!res)
+	{
+	  res = i2c_write(comm); // write command
+	  chnl = comm & 0x03; // update from ADC_CVT command
+	}
+	i2c_stop();
         ft245_write_char('1');
         ft245_write_rom_string_number(res); // OK or NO
       }
@@ -229,11 +233,11 @@ int main(int argc, char** argv)
         {
           res = i2c_write(comm); // write register address
           if (!res)
-          {
-            res = i2c_write(data); // write register value
-          }
-        }
-        i2c_stop();
+	  {
+	    res = i2c_write(data); // write register value
+	  }
+	}
+	i2c_stop();
         ft245_write_char('2');
         ft245_write_rom_string_number(res); // OK or NO
       }
@@ -273,13 +277,12 @@ stop3:
       SETBIT( PORTD, PD5); // LED-0 high
       {
     	uint8_t res, adc[6] = {};
-    	uint8_t chnl = comm & 0x02; // 2-bit channel parameters
     	res = i2c_start(HP206C_I2C_WRITE); // set device address and write mode
     	if (res)
     	{
     	  goto stop4;
     	}
-    	res = i2c_write(comm); // write ADC command
+    	res = i2c_write(comm); // write READ_** command
     	if (res)
     	{
     	  goto stop4;
@@ -377,7 +380,11 @@ stop4:
       SETBIT( PORTB, PB4); // MEGA_K2 - high
       delay_mul_10ms(10); // 100 ms
       CLEARBIT( PORTB, PB4); // MEGA_K2 - low
-      code = 'C'; // Get external counter
+      // write T1 counter with overflow
+      ft245_write_external_counter();
+      // write ADC_CVT==0b01001100 command, OSR=512
+      ft245_write_hp206c_temperature_pressure(0x4C);
+      code = 'N';
       break;
     case 'B':
       ft245_write_rom_string_number(2); // Start
@@ -422,7 +429,6 @@ stop4:
       code = 'N';
       break;
     case 'C':
-      {
 //        CLEARBITS( TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10));
 //        t1ovf = 0;
 //        set_t1_counter(0);
@@ -430,13 +436,8 @@ stop4:
 //        SETBITS( TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10));
 //        delay_mul_10ms(100); // 1000 ms
 //        CLEARBITS( TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10));
-        ft245_write_char('C');
-        ft245_write_char(TCNT1L);
-        ft245_write_char(TCNT1H);
-        ft245_write_char(t1ovf);
-        ft245_write_rom_string_number(0); // OK
-      }
-      code = 'p'; // Get temperature and pressure
+      ft245_write_external_counter();
+      code = 'N';
       break;
     case 'D': // ADC data
 /*
@@ -641,58 +642,9 @@ stop4:
       code = 'N';
       break;
     case 'P': // HP206C get temp and pressure ADC_CVT parameter
-    case 'p': // inner acquisition command
-      {
-    	SETBIT( PORTD, PD5); // LED-0 high
-        uint8_t res, adc[6] = {};
-    	res = i2c_start(HP206C_I2C_WRITE); // set device address and write mode
-    	if (res)
-    	{
-          goto stopP;
-    	}
-    	// write ADC_CVT==0b01001100 command, OSR=512 if inner acquisition,
-    	// comm ADC_CVT otherwise
-    	uint8_t com = (cmd == 'p') ? 0x4C : comm;
-    	res = i2c_write(com);
-    	if (res)
-    	{
-          goto stopP;
-    	}
-    	i2c_stop();
-    	delay_mul_10ms(13);
-    	res = i2c_start(HP206C_I2C_WRITE); // set device address and write mode
-    	if (res)
-    	{
-    	  goto stopP;
-    	}
-    	res = i2c_write(0x10); // write READ_PT command
-    	if (res)
-    	{
-    	  goto stopP;
-    	}
-        res = i2c_rep_start(HP206C_I2C_READ); // set device address and read mode
-    	if (res)
-    	{
-    	  goto stopP;
-    	}
-        adc[0] = i2c_readAck(); // read ADC byte 5
-        adc[1] = i2c_readAck(); // read ADC byte 4
-        adc[2] = i2c_readAck(); // read ADC byte 3
-        adc[3] = i2c_readAck(); // read ADC byte 2
-        adc[4] = i2c_readAck(); // read ADC byte 1
-        adc[5] = i2c_readNak(); // read ADC byte 0
-stopP:
-    	i2c_stop();
-    	ft245_write_char('P');
-    	ft245_write_char(adc[0]);
-    	ft245_write_char(adc[1]);
-    	ft245_write_char(adc[2]);
-        ft245_write_char(adc[3]);
-        ft245_write_char(adc[4]);
-        ft245_write_char(adc[5]);
-        ft245_write_rom_string_number(res); // OK or NO
-        CLEARBIT( PORTD, PD5); // LED-0 low
-      }
+      SETBIT( PORTD, PD5); // LED-0 high
+      ft245_write_hp206c_temperature_pressure(comm);
+      CLEARBIT( PORTD, PD5); // LED-0 low
       code = 'N';
       break;
     case 'N':
@@ -858,6 +810,66 @@ void set_t1_counter(uint16_t c)
   TCNT1 = c;
   SREG = sreg;
 }
+
+void ft245_write_external_counter(void)
+{
+  ft245_write_char('C');
+  ft245_write_char(TCNT1L);
+  ft245_write_char(TCNT1H);
+  ft245_write_char(t1ovf);
+  ft245_write_rom_string_number(0); // OK
+}
+
+void ft245_write_hp206c_temperature_pressure(uint8_t adc_cvt)
+{
+  uint8_t res, adc[6] = {};
+  res = i2c_start(HP206C_I2C_WRITE); // set device address and write mode
+  if (res)
+  {
+    goto stopP;
+  }
+  res = i2c_write(adc_cvt); // write ADC_CVT command
+  if (res)
+  {
+    goto stopP;
+  }
+  i2c_stop();
+
+  delay_mul_10ms(13); // conversion timeout
+
+  res = i2c_start(HP206C_I2C_WRITE); // set device address and write mode
+  if (res)
+  {
+    goto stopP;
+  }
+  res = i2c_write(0x10); // write READ_PT command
+  if (res)
+  {
+    goto stopP;
+  }
+  res = i2c_rep_start(HP206C_I2C_READ); // set device address and read mode
+  if (res)
+  {
+    goto stopP;
+  }
+  adc[0] = i2c_readAck(); // read ADC byte 5
+  adc[1] = i2c_readAck(); // read ADC byte 4
+  adc[2] = i2c_readAck(); // read ADC byte 3
+  adc[3] = i2c_readAck(); // read ADC byte 2
+  adc[4] = i2c_readAck(); // read ADC byte 1
+  adc[5] = i2c_readNak(); // read ADC byte 0
+stopP:
+  i2c_stop();
+  ft245_write_char('P');
+  ft245_write_char(adc[0]);
+  ft245_write_char(adc[1]);
+  ft245_write_char(adc[2]);
+  ft245_write_char(adc[3]);
+  ft245_write_char(adc[4]);
+  ft245_write_char(adc[5]);
+  ft245_write_rom_string_number(res); // OK or NO
+}
+
 /*
 uint16_t get_t1_counter(void)
 {

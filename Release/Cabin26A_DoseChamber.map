@@ -131,7 +131,7 @@ END GROUP
 .rela.plt
  *(.rela.plt)
 
-.text           0x0000000000000000      0xb8c
+.text           0x0000000000000000      0xbb4
  *(.vectors)
  .vectors       0x0000000000000000       0x8c /usr/lib64/gcc/avr/10.2.0/../../../../avr/lib/avr5/crtatmega64.o
                 0x0000000000000000                __vectors
@@ -248,108 +248,112 @@ END GROUP
                 0x00000000000001b8       0x28 ./main.o
  .text.ft245_write_rom_string_number
                 0x00000000000001e0       0x44 ./main.o
+ .text.ft245_write_external_counter
+                0x0000000000000224       0x20 ./main.o
  .text.delay_mul_10ms
-                0x0000000000000224       0x16 ./main.o
+                0x0000000000000244       0x16 ./main.o
+ .text.ft245_write_hp206c_temperature_pressure
+                0x000000000000025a       0xe4 ./main.o
  .text.__vector_14
-                0x000000000000023a       0x22 ./main.o
-                0x000000000000023a                __vector_14
+                0x000000000000033e       0x22 ./main.o
+                0x000000000000033e                __vector_14
  .text.__vector_9
-                0x000000000000025c       0x22 ./main.o
-                0x000000000000025c                __vector_9
+                0x0000000000000360       0x22 ./main.o
+                0x0000000000000360                __vector_9
  .text.__vector_26
-                0x000000000000027e       0x20 ./main.o
-                0x000000000000027e                __vector_26
+                0x0000000000000382       0x20 ./main.o
+                0x0000000000000382                __vector_26
  .text.__vector_7
-                0x000000000000029e       0xea ./main.o
-                0x000000000000029e                __vector_7
+                0x00000000000003a2       0xea ./main.o
+                0x00000000000003a2                __vector_7
  .text.__vector_8
-                0x0000000000000388       0x48 ./main.o
-                0x0000000000000388                __vector_8
+                0x000000000000048c       0x48 ./main.o
+                0x000000000000048c                __vector_8
  .text.startup.main
-                0x00000000000003d0      0x65a ./main.o
-                0x00000000000003d0                main
+                0x00000000000004d4      0x57e ./main.o
+                0x00000000000004d4                main
  .text.i2c_init
-                0x0000000000000a2a        0xc ./twimaster.o
-                0x0000000000000a2a                i2c_init
+                0x0000000000000a52        0xc ./twimaster.o
+                0x0000000000000a52                i2c_init
  .text.i2c_start
-                0x0000000000000a36       0x46 ./twimaster.o
-                0x0000000000000a36                i2c_start
+                0x0000000000000a5e       0x46 ./twimaster.o
+                0x0000000000000a5e                i2c_start
  .text.i2c_start_wait
-                0x0000000000000a7c       0x4e ./twimaster.o
-                0x0000000000000a7c                i2c_start_wait
+                0x0000000000000aa4       0x4e ./twimaster.o
+                0x0000000000000aa4                i2c_start_wait
  .text.i2c_rep_start
-                0x0000000000000aca        0x4 ./twimaster.o
-                0x0000000000000aca                i2c_rep_start
+                0x0000000000000af2        0x4 ./twimaster.o
+                0x0000000000000af2                i2c_rep_start
  .text.i2c_stop
-                0x0000000000000ace       0x10 ./twimaster.o
-                0x0000000000000ace                i2c_stop
+                0x0000000000000af6       0x10 ./twimaster.o
+                0x0000000000000af6                i2c_stop
  .text.i2c_write
-                0x0000000000000ade       0x22 ./twimaster.o
-                0x0000000000000ade                i2c_write
+                0x0000000000000b06       0x22 ./twimaster.o
+                0x0000000000000b06                i2c_write
  .text.i2c_readAck
-                0x0000000000000b00       0x14 ./twimaster.o
-                0x0000000000000b00                i2c_readAck
+                0x0000000000000b28       0x14 ./twimaster.o
+                0x0000000000000b28                i2c_readAck
  .text.i2c_readNak
-                0x0000000000000b14       0x14 ./twimaster.o
-                0x0000000000000b14                i2c_readNak
+                0x0000000000000b3c       0x14 ./twimaster.o
+                0x0000000000000b3c                i2c_readNak
  .text.libgcc.mul
-                0x0000000000000b28        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
+                0x0000000000000b50        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
  .text.libgcc.div
-                0x0000000000000b28        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
- .text.libgcc   0x0000000000000b28        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
+                0x0000000000000b50        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
+ .text.libgcc   0x0000000000000b50        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
  .text.libgcc.prologue
-                0x0000000000000b28        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
+                0x0000000000000b50        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
  .text.libgcc.builtins
-                0x0000000000000b28        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
+                0x0000000000000b50        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
  .text.libgcc.fmul
-                0x0000000000000b28        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
+                0x0000000000000b50        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
  .text.libgcc.fixed
-                0x0000000000000b28        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
+                0x0000000000000b50        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
  .text.libgcc.mul
-                0x0000000000000b28        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
+                0x0000000000000b50        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
  .text.libgcc.div
-                0x0000000000000b28        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
- .text.libgcc   0x0000000000000b28        0xc /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
-                0x0000000000000b28                __tablejump2__
+                0x0000000000000b50        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
+ .text.libgcc   0x0000000000000b50        0xc /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
+                0x0000000000000b50                __tablejump2__
  .text.libgcc.prologue
-                0x0000000000000b34        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
+                0x0000000000000b5c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
  .text.libgcc.builtins
-                0x0000000000000b34        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
+                0x0000000000000b5c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
  .text.libgcc.fmul
-                0x0000000000000b34        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
+                0x0000000000000b5c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
  .text.libgcc.fixed
-                0x0000000000000b34        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
+                0x0000000000000b5c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_tablejump2.o)
  .text.libgcc.mul
-                0x0000000000000b34        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+                0x0000000000000b5c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
  .text.libgcc.div
-                0x0000000000000b34        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
- .text.libgcc   0x0000000000000b34        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+                0x0000000000000b5c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+ .text.libgcc   0x0000000000000b5c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
  .text.libgcc.prologue
-                0x0000000000000b34        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+                0x0000000000000b5c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
  .text.libgcc.builtins
-                0x0000000000000b34        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+                0x0000000000000b5c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
  .text.libgcc.fmul
-                0x0000000000000b34        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+                0x0000000000000b5c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
  .text.libgcc.fixed
-                0x0000000000000b34        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
+                0x0000000000000b5c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_copy_data.o)
  .text.libgcc.mul
-                0x0000000000000b34        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+                0x0000000000000b5c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
  .text.libgcc.div
-                0x0000000000000b34        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
- .text.libgcc   0x0000000000000b34        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+                0x0000000000000b5c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+ .text.libgcc   0x0000000000000b5c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
  .text.libgcc.prologue
-                0x0000000000000b34        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+                0x0000000000000b5c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
  .text.libgcc.builtins
-                0x0000000000000b34        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+                0x0000000000000b5c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
  .text.libgcc.fmul
-                0x0000000000000b34        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+                0x0000000000000b5c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
  .text.libgcc.fixed
-                0x0000000000000b34        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
-                0x0000000000000b34                . = ALIGN (0x2)
+                0x0000000000000b5c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_clear_bss.o)
+                0x0000000000000b5c                . = ALIGN (0x2)
  *(.fini9)
- .fini9         0x0000000000000b34        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
-                0x0000000000000b34                exit
-                0x0000000000000b34                _exit
+ .fini9         0x0000000000000b5c        0x0 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
+                0x0000000000000b5c                exit
+                0x0000000000000b5c                _exit
  *(.fini9)
  *(.fini8)
  *(.fini8)
@@ -368,19 +372,19 @@ END GROUP
  *(.fini1)
  *(.fini1)
  *(.fini0)
- .fini0         0x0000000000000b34        0x4 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
+ .fini0         0x0000000000000b5c        0x4 /usr/lib64/gcc/avr/10.2.0/avr5/libgcc.a(_exit.o)
  *(.fini0)
  *(.hightext)
  *(.hightext*)
  *(.progmemx.*)
-                0x0000000000000b38                . = ALIGN (0x2)
+                0x0000000000000b60                . = ALIGN (0x2)
  *(.jumptables)
  *(.jumptables*)
  .jumptables.gcc.main
-                0x0000000000000b38       0x54 ./main.o
-                0x0000000000000b8c                _etext = .
+                0x0000000000000b60       0x54 ./main.o
+                0x0000000000000bb4                _etext = .
 
-.data           0x0000000000800100        0x2 load address 0x0000000000000b8c
+.data           0x0000000000800100        0x2 load address 0x0000000000000bb4
                 0x0000000000800100                PROVIDE (__data_start = .)
  *(.data)
  .data          0x0000000000800100        0x0 /usr/lib64/gcc/avr/10.2.0/../../../../avr/lib/avr5/crtatmega64.o
@@ -402,7 +406,7 @@ END GROUP
                 0x0000000000800102                _edata = .
                 0x0000000000800102                PROVIDE (__data_end = .)
 
-.bss            0x0000000000800102        0x8
+.bss            0x0000000000800102        0x9
                 0x0000000000800102                PROVIDE (__bss_start = .)
  *(.bss)
  .bss           0x0000000000800102        0x0 /usr/lib64/gcc/avr/10.2.0/../../../../avr/lib/avr5/crtatmega64.o
@@ -415,22 +419,23 @@ END GROUP
  *(.bss*)
  .bss.buffer.0  0x0000000000800102        0x3 ./main.o
  .bss.pos.1     0x0000000000800105        0x1 ./main.o
- .bss.data      0x0000000000800106        0x1 ./main.o
- .bss.comm      0x0000000000800107        0x1 ./main.o
- .bss.t1ovf     0x0000000000800108        0x1 ./main.o
-                0x0000000000800108                t1ovf
- .bss.state     0x0000000000800109        0x1 ./main.o
-                0x0000000000800109                state
+ .bss.chnl      0x0000000000800106        0x1 ./main.o
+ .bss.data      0x0000000000800107        0x1 ./main.o
+ .bss.comm      0x0000000000800108        0x1 ./main.o
+ .bss.t1ovf     0x0000000000800109        0x1 ./main.o
+                0x0000000000800109                t1ovf
+ .bss.state     0x000000000080010a        0x1 ./main.o
+                0x000000000080010a                state
  *(COMMON)
-                0x000000000080010a                PROVIDE (__bss_end = .)
-                0x0000000000000b8c                __data_load_start = LOADADDR (.data)
-                0x0000000000000b8e                __data_load_end = (__data_load_start + SIZEOF (.data))
+                0x000000000080010b                PROVIDE (__bss_end = .)
+                0x0000000000000bb4                __data_load_start = LOADADDR (.data)
+                0x0000000000000bb6                __data_load_end = (__data_load_start + SIZEOF (.data))
 
-.noinit         0x000000000080010a        0x0
+.noinit         0x000000000080010b        0x0
                 [!provide]                        PROVIDE (__noinit_start = .)
  *(.noinit .noinit.* .gnu.linkonce.n.*)
                 [!provide]                        PROVIDE (__noinit_end = .)
-                0x000000000080010a                _end = .
+                0x000000000080010b                _end = .
                 [!provide]                        PROVIDE (__heap_start = .)
 
 .eeprom         0x0000000000810000        0x0
