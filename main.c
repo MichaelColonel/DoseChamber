@@ -42,18 +42,18 @@
 
 #include "i2cmaster.h"
 
-#define SETBITS( REG, BITS)                 ((REG) |= (BITS))
-#define CLEARBITS( REG, BITS)              ((REG) &= ~(BITS))
-#define TOGGLEBITS( REG, BITS)              ((REG) ^= (BITS))
-#define SETBIT( REG, BIT)             SETBITS( REG, _BV(BIT))
-#define CLEARBIT( REG, BIT)         CLEARBITS( REG, _BV(BIT))
-#define TOGGLEBIT( REG, BIT)       TOGGLEBITS( REG, _BV(BIT))
-#define BITSSET( REG, BITS)      (((REG) & (BITS)) == (BITS))
-#define BITSCLEAR( REG, BITS)         (((REG) & (BITS)) == 0)
-#define BITVAL( REG, BIT)              (((REG) >> (BIT)) & 1)
+#define SETBITS(REG, BITS)                 ((REG) |= (BITS))
+#define CLEARBITS(REG, BITS)              ((REG) &= ~(BITS))
+#define TOGGLEBITS(REG, BITS)              ((REG) ^= (BITS))
+#define SETBIT(REG, BIT)            SETBITS((REG), _BV(BIT))
+#define CLEARBIT(REG, BIT)        CLEARBITS((REG), _BV(BIT))
+#define TOGGLEBIT(REG, BIT)      TOGGLEBITS((REG), _BV(BIT))
+#define BITSSET(REG, BITS)      (((REG) & (BITS)) == (BITS))
+#define BITSCLEAR(REG, BITS)         (((REG) & (BITS)) == 0)
+#define BITVAL(REG, BIT)              (((REG) >> (BIT)) & 1)
 
-#define SETVAL( REG, BIT, value) ((value) ? \
-    SETBIT( REG, BIT) : CLEARBIT( REG, BIT))
+#define SETVAL(REG, BIT, value) ((value) ? \
+    SETBIT(REG, BIT) : CLEARBIT(REG, BIT))
 
 /* CPU frequency */
 #ifndef F_CPU
@@ -93,12 +93,11 @@ enum ChargeStateType {
 volatile uint8_t code = 'N';
 volatile uint8_t state = STATE_BEGIN;
 volatile uint8_t t1ovf = 0; // T1 overflow counter
-volatile uint8_t xecounter = 0; // T0 X-ray exposition timer counter
 
 static uint8_t comm; // HP206C I2C command
 static uint8_t data; // HP206C I2C data
 static uint8_t chnl; // 2-bit channels parameter for ACD_CVT command
-static uint8_t xecount = 1; // count of x-ray exposition required (* 32.2 ms)
+static uint8_t t1ovf_required;
 
 //volatile uint32_t samples = SAMPLES;
 
@@ -113,20 +112,19 @@ static void delay_mul_10ms(uint8_t mul);
 //static uint16_t get_t1_counter(void);
 static void set_t1_counter(uint16_t c);
 
-static void xray_set_button1(void);
-static void xray_set_button2(void);
-static void xray_reset_buttons12(void);
-
-// x-ray exposition timer expired
-ISR(TIMER0_COMP_vect) // timer/counter-0 compare interrupt
-{
-  xecounter++;
-}
-
 // Increment value for counter overflow
 ISR(TIMER1_OVF_vect) // timer/counter-1 overflow interrupt
 {
   t1ovf++;
+}
+
+// Check if overflow T1 value is equal to required value
+ISR(TIMER1_COMPA_vect) // timer/counter-1 compare A interrupt
+{
+  if (t1ovf == t1ovf_required)
+  {
+    ; // send signal
+  }
 }
 
 // 33 ms delay
@@ -135,12 +133,6 @@ ISR(TIMER2_COMP_vect) // timer/counter-2 compare interrupt
   state++;
 }
 
-// 0.5 Hz Extraction cycle timeout
-ISR(TIMER3_COMPA_vect) // timer/counter-3 compare interrupt
-{
-  SETBIT( PORTD, PD7); // LED-1 high
-  code = 'A';
-}
 /*
 ISR(INT5_vect) // INT5 interrupt (ADC data ready)
 {
@@ -170,7 +162,6 @@ ISR(INT6_vect) // INT6 interrupt (FT245 - interruption signal)
     case '3': // Type-3 command for HP206C (read data from the register)
     case '4': // Type-4 command for HP206C (read 3-byte or 6-byte ADC data)
     case 'P': // I2C HP206C get temperature and pressure
-    case 'D': // timed x-ray expo timer Data in 10 ms
       code = buffer[0];
       comm = buffer[1]; // Type-1, Type-4: command. Type-3: register address. I2C HP206C: ADC_CVT value
       break;
@@ -182,19 +173,13 @@ ISR(INT6_vect) // INT6 interrupt (FT245 - interruption signal)
     case 'a': // Start acquisition
     case 'B': // Start test acquisition
     case 'C': // T1 Counter
-    case 'T': // Enable timer
-    case 't': // Disable timer
     case 'E': // Enable external start
     case 'e': // Disable external start
     case 'y': // K1 low
     case 'Y': // K1 high
     case 'z': // K2 low
     case 'Z': // K2 high
-    case 'X': // Test data
-    case 'R': // Test with timed x-Ray expo
-    case '5': // PE0
-    case '6': // PE1
-    case '7': // PB1
+    case 'X': // Test data (charge-discharge acquisition)
       code = buffer[0];
       break;
     default:
@@ -341,35 +326,8 @@ stop4:
       CLEARBIT( PORTD, PD5); // LED-0 low
       code = 'N';
       break;
-    case '5':
-//      SETBIT( PORTE, PE0);
-//      _delay_ms(10.);
-//      CLEARBIT( PORTE, PE0);
-      xray_set_button1();
-      ft245_write_char('5');
-      ft245_write_rom_string_number(0); // OK
-      code = 'N';
-      break;
-    case '6':
-//      SETBIT( PORTE, PE1);
-//      _delay_ms(10.);
-//      CLEARBIT( PORTE, PE1);
-      xray_set_button2();
-      ft245_write_char('6');
-      ft245_write_rom_string_number(0); // OK
-      code = 'N';
-      break;
-    case '7':
-//      SETBIT( PORTB, PB1);
-//      _delay_ms(10.);
-//      CLEARBIT( PORTB, PB1);
-      xray_reset_buttons12();
-      ft245_write_char('7');
-      ft245_write_rom_string_number(0); // OK
-      code = 'N';
-      break;
-    case 'a': // external start
-    case 'A': // external start
+    case 'a': // external start interrupt
+    case 'A': // external start command
       CLEARBIT( PORTB, PB4); // MEGA_K2 - low
       SETBIT( PORTB, PB3); // MEGA_K1 - high
       delay_mul_10ms(15); // 150 ms
@@ -432,7 +390,7 @@ stop4:
       ft245_write_hp206c_temperature_pressure(0x4C);
       code = 'N';
       break;
-    case 'B':
+    case 'B': // data acquisition and transfer
       ft245_write_rom_string_number(2); // Start
       PORTA = 0xFF; // PORTA - input
       PORTF = 0xFF; // PORTF - input
@@ -486,9 +444,6 @@ stop4:
       code = 'N';
       break;
     case 'D': // ADC data
-      xecount = (comm) ? comm : 1; // number of required expositions
-      ft245_write_char('D');
-      ft245_write_rom_string_number(!comm); // OK if comm >= 1, NO if comm == 1
 /*
       if (samples)
       {
@@ -505,21 +460,6 @@ stop4:
         ft245_write_rom_string_number(3); // Finish
       }
 */
-      code = 'N';
-      break;
-    case 'T': // start timer
-      TCNT3 = 0;
-//      SETBIT( ETIFR, OCF3A);
-      ETIFR = _BV(OCF3A);
-      SETBITS( TCCR3B, _BV(CS32) | _BV(CS30));
-      ft245_write_char('T');
-      ft245_write_rom_string_number(0); // OK
-      code = 'N';
-      break;
-    case 't': // stop timer
-      CLEARBITS( TCCR3B, _BV(CS32) | _BV(CS31) | _BV(CS30));
-      ft245_write_char('t');
-      ft245_write_rom_string_number(0); // OK
       code = 'N';
       break;
     case 'E': // enable external start
@@ -539,7 +479,7 @@ stop4:
       ft245_write_rom_string_number(0); // OK
       code = 'N';
       break;
-    case 'X':
+    case 'X': // Test acquisition (charge-discharge)
       state = STATE_BEGIN;
       CLEARBIT( PORTB, PB4); // MEGA_K2 - low
       delay_mul_10ms(5); // 50 ms
@@ -690,95 +630,15 @@ stop4:
       code = 'N';
       break;
     case 'Z': // K2 high
+      SETBIT( PORTB, PB4); // MEGA_K2 - high
       ft245_write_char('Z');
       ft245_write_rom_string_number(0); // OK
-      SETBIT( PORTB, PB4); // MEGA_K2 - high
       code = 'N';
       break;
     case 'P': // HP206C get temp and pressure ADC_CVT parameter
       SETBIT( PORTD, PD5); // LED-0 high
       ft245_write_hp206c_temperature_pressure(comm);
       CLEARBIT( PORTD, PD5); // LED-0 low
-      code = 'N';
-      break;
-    case 'R': // x-ray exposition tests
-      CLEARBIT( PORTB, PB4); // MEGA_K2 - low
-      SETBIT( PORTB, PB3); // MEGA_K1 - high
-      delay_mul_10ms(50); // 500 ms
-      CLEARBIT( PORTB, PB3); // MEGA_K1 - low
-//      delay_mul_10ms(20);
-      xray_set_button2();
-      // PE1 relay trigger (x-ray start)
-      xecounter = 0; // reset x-ray counter
-      TCNT0 = 0;
-      SETBITS( TCCR0, _BV(CS02) | _BV(CS01) | _BV(CS00)); // Start T0
-      // T1 external counter
-      CLEARBITS( TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10)); // stop T1 external counter
-      t1ovf = 0;
-      set_t1_counter(0);
-//      SETBIT( TIFR, TOV1); // reset TIMER1_TOV interrupt
-      TIFR = _BV(TOV1); // reset TIMER1_TOV interrupt
-      SETBITS( TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10)); // start T1 external counter
-      ft245_write_rom_string_number(2); // Start
-      PORTA = 0xFF; // PORTA - input
-      PORTF = 0xFF; // PORTF - input
-      SETBIT( PORTE, PE2); // Start ADC
-//      PORTC = 0x00; // PORTC - output
-      DDRC = 0xFF; // PORTC - output
-      SETBIT( PORTD, PD5); // LED-0 high
-      for (uint8_t i = 0; i < 100; ++i)
-      {
-        for (uint8_t j = 0; j < 100; ++j)
-        {
-          for (uint8_t k = 0; k < 10; ++k)
-          {
-            if (xecounter == xecount) // x-ray stop
-            {
-              CLEARBITS( TCCR0, _BV(CS02) | _BV(CS01) | _BV(CS00)); // Stop T0
-              xecounter = 0;
-              xray_reset_buttons12();
-            }
-            loop_until_bit_is_set(PINE, PINE5); // wait for ADC data is ready
-            uint8_t adc_low = PINA;
-            uint8_t adc_high = PINF;
-
-            loop_until_bit_is_clear( PING, PING2); // Wait TXE# ready to write
-            PORTC = adc_low; // Write ADC low byte data
-            SETBIT( PORTG, PG1); // WR - High level
-            CLEARBIT( PORTG, PG1); // WR - Low level
-
-            loop_until_bit_is_clear( PING, PING2); // Wait TXE# ready to write
-            PORTC = adc_high; // Write ADC high byte data
-            SETBIT( PORTG, PG1); // WR - High level
-            CLEARBIT( PORTG, PG1); // WR - Low level
-
-            // next ADC strobe
-            CLEARBIT(PORTE, PE3);
-            SETBIT(PORTE, PE3);
-          }
-        }
-      }
-      CLEARBITS( TCCR0, _BV(CS02) | _BV(CS01) | _BV(CS00)); // Stop T0
-      xecounter = 0;
-      xray_reset_buttons12();
-
-      CLEARBIT( PORTD, PD5); // LED-0 low
-      PORTA = 0x00; // PORTA - HiZ
-      PORTF = 0x00; // PORTF - HiZ
-      PORTC = 0x00; // PORTC - HiZ
-      DDRC = 0x00;
-      CLEARBITS( TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10)); // Stop T1
-      CLEARBIT( PORTE, PE2); // Stop ADC
-      ft245_write_rom_string_number(3); // Finish
-      CLEARBIT( PORTD, PD7); // LED-1 low
-      delay_mul_10ms(10); // 100 ms
-      SETBIT( PORTB, PB4); // MEGA_K2 - high
-      delay_mul_10ms(10); // 100 ms
-      CLEARBIT( PORTB, PB4); // MEGA_K2 - low
-      // write T1 counter with overflow
-      ft245_write_external_counter();
-      // write ADC_CVT==0b01001100 command, OSR=512
-      ft245_write_hp206c_temperature_pressure(0x4C);
       code = 'N';
       break;
     case 'N':
@@ -824,25 +684,14 @@ void init(void)
   SETBIT( DDRD, DDD7); // PD7 - output, LED-1
 
   // Timer/counter-1 -- T1 external clock
+  OCR1A = 0xFFFF;
   // enable timer/counter-1 external clock source rising edge and normal mode
   SETBITS( TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10));
   // enable timer/counter-1 overflow interrupt
-  SETBIT( TIMSK, TOIE1);
+  SETBITS( TIMSK, _BV(TOIE1) | _BV(OCIE1A));
   // reset timer/counter-1 overflow interrupt
 //  SETBIT( TIFR, TOV1);
   TIFR = _BV(TOV1);
-
-  // initialize timer/counter-0
-  // TCNT0 = 0;
-  // initialize compare value
-  OCR0 = (uint8_t)CALC_VALUE(PRESCALER,31); // 32.2 ms
-  // enable timer/counter-0 CTC mode, 1024 prescaler
-  SETBIT( TCCR0, WGM01);
-  // enable timer/counter-0 Output Compare A Match Interrupt
-  SETBIT( TIMSK, OCIE0);
-  // reset timer/counter-2 Output Compare A Match Interrupt
-//  SETBIT( TIFR, OCF0);
-  TIFR = _BV(OCF0);
 
   // initialize timer/counter-2
   // TCNT2 = 0;
@@ -856,19 +705,6 @@ void init(void)
   // reset timer/counter-2 Output Compare A Match Interrupt
 //  SETBIT( TIFR, OCF2);
   TIFR = _BV(OCF2);
-
-  // initialize timer/counter-3
-  // TCNT3 = 0;
-  // initialize compare value
-  OCR3A = (uint16_t)VALUE; // 0.5 Hz
-  // enable timer/counter-3 CTC mode, 1024 prescaler
-//  SETBITS( TCCR3B, _BV(WGM32) | _BV(CS32) | _BV(CS30));
-  SETBIT( TCCR3B, WGM32);
-  // enable Output Compare A Match Interrupt
-  SETBIT( ETIMSK, OCIE3A);
-  // reset Output Compare A Match Interrupt
-//  SETBIT( ETIFR, OCF3A);
-  ETIFR = _BV(OCF3A);
 
   // Analog Comparator: Off
   SETBIT( ACSR, ACD);
@@ -888,7 +724,8 @@ void init(void)
 
   // I2C
   i2c_init();
-/*
+
+#ifdef DEBUG
   // Reset HP206C chip
   uint8_t ack;
   ack = i2c_start(HP206C_I2C_WRITE);
@@ -902,7 +739,8 @@ void init(void)
   {
     SETBIT( PORTD, PD5);
   }
-*/
+#endif
+
   // Global interrupts enabled
   sei();
 }
@@ -1033,24 +871,3 @@ uint16_t get_t1_counter(void)
   return c;
 }
 */
-
-void xray_set_button1(void)
-{
-  SETBIT(PORTE, PE0);
-  _delay_ms(10.);
-  CLEARBIT(PORTE, PE0);
-}
-
-void xray_set_button2(void)
-{
-  SETBIT(PORTE, PE1);
-  _delay_ms(10.);
-  CLEARBIT(PORTE, PE1);
-}
-
-void xray_reset_buttons12(void)
-{
-  SETBIT(PORTB, PB1);
-  _delay_ms(10.);
-  CLEARBIT(PORTB, PB1);
-}
