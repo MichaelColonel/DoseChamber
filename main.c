@@ -42,15 +42,15 @@
 
 #include "i2cmaster.h"
 
-#define SETBITS(REG, BITS)                 ((REG) |= (BITS))
-#define CLEARBITS(REG, BITS)              ((REG) &= ~(BITS))
-#define TOGGLEBITS(REG, BITS)              ((REG) ^= (BITS))
-#define SETBIT(REG, BIT)            SETBITS((REG), _BV(BIT))
-#define CLEARBIT(REG, BIT)        CLEARBITS((REG), _BV(BIT))
-#define TOGGLEBIT(REG, BIT)      TOGGLEBITS((REG), _BV(BIT))
-#define BITSSET(REG, BITS)      (((REG) & (BITS)) == (BITS))
-#define BITSCLEAR(REG, BITS)         (((REG) & (BITS)) == 0)
-#define BITVAL(REG, BIT)              (((REG) >> (BIT)) & 1)
+#define SETBITS(REG, BITS)                 (REG |= (BITS))
+#define CLEARBITS(REG, BITS)              (REG &= ~(BITS))
+#define TOGGLEBITS(REG, BITS)              (REG ^= (BITS))
+#define SETBIT(REG, BIT)            SETBITS(REG, _BV(BIT))
+#define CLEARBIT(REG, BIT)        CLEARBITS(REG, _BV(BIT))
+#define TOGGLEBIT(REG, BIT)      TOGGLEBITS(REG, _BV(BIT))
+#define BITSSET(REG, BITS)      ((REG & (BITS)) == (BITS))
+#define BITSCLEAR(REG, BITS)         ((REG & (BITS)) == 0)
+#define BITVAL(REG, BIT)              ((REG >> (BIT)) & 1)
 
 #define SETVAL(REG, BIT, value) ((value) ? \
     SETBIT(REG, BIT) : CLEARBIT(REG, BIT))
@@ -97,7 +97,7 @@ volatile uint8_t t1ovf = 0; // T1 overflow counter
 static uint8_t comm; // HP206C I2C command
 static uint8_t data; // HP206C I2C data
 static uint8_t chnl; // 2-bit channels parameter for ACD_CVT command
-static uint8_t t1ovf_required;
+static uint8_t t1ovf_required = 0xFF;
 
 //volatile uint32_t samples = SAMPLES;
 
@@ -123,7 +123,7 @@ ISR(TIMER1_COMPA_vect) // timer/counter-1 compare A interrupt
 {
   if (t1ovf == t1ovf_required)
   {
-    ; // send signal
+//    code = 'M'; // Monitor signal interrupt
   }
 }
 
@@ -166,9 +166,11 @@ ISR(INT6_vect) // INT6 interrupt (FT245 - interruption signal)
       comm = buffer[1]; // Type-1, Type-4: command. Type-3: register address. I2C HP206C: ADC_CVT value
       break;
     case '2': // Type-2 command for HP206C (write data to the register)
+    case 'O': // Frequency counter overflow value
+    case 'F': // Frequency counter compare value
       code = buffer[0];
-      comm = buffer[1]; // register address
-      data = buffer[2]; // register data
+      comm = buffer[1]; // register address, or high byte
+      data = buffer[2]; // register data, or low byte
       break;
     case 'a': // Start acquisition
     case 'B': // Start test acquisition
@@ -279,7 +281,7 @@ stop3:
     case '4':
       SETBIT( PORTD, PD5); // LED-0 high
       {
-    	uint8_t res, adc[6] = {};
+    	uint8_t res, a[6] = {};
     	res = i2c_start(HP206C_I2C_WRITE); // set device address and write mode
     	if (res)
     	{
@@ -295,35 +297,48 @@ stop3:
     	{
     	  goto stop4;
     	}
-        adc[0] = i2c_readAck(); // read ADC byte 2 (5)
-        adc[1] = i2c_readAck(); // read ADC byte 1 (4)
+    	a[0] = i2c_readAck(); // read ADC byte 2 (5)
+    	a[1] = i2c_readAck(); // read ADC byte 1 (4)
         if (chnl) // temperature channel (1 channel, last byte)
         {
-          adc[2] = i2c_readNak(); // read ADC byte 0
+          a[2] = i2c_readNak(); // read ADC byte 0
         }
         else // sensor pressure and temperature channel (2 channels, four bytes)
         {
-          adc[2] = i2c_readAck(); // read ADC byte 3
-          adc[3] = i2c_readAck(); // read ADC byte 2
-          adc[4] = i2c_readAck(); // read ADC byte 1
-          adc[5] = i2c_readNak(); // read ADC byte 0
+          a[2] = i2c_readAck(); // read ADC byte 3
+          a[3] = i2c_readAck(); // read ADC byte 2
+          a[4] = i2c_readAck(); // read ADC byte 1
+          a[5] = i2c_readNak(); // read ADC byte 0
         }
 stop4:
     	i2c_stop();
     	ft245_write_char('4');
     	ft245_write_char(chnl + '0');
-    	ft245_write_char(adc[0]);
-    	ft245_write_char(adc[1]);
-    	ft245_write_char(adc[2]);
+    	ft245_write_char(a[0]);
+    	ft245_write_char(a[1]);
+    	ft245_write_char(a[2]);
     	if (!chnl)
     	{
-          ft245_write_char(adc[3]);
-          ft245_write_char(adc[4]);
-          ft245_write_char(adc[5]);
+          ft245_write_char(a[3]);
+          ft245_write_char(a[4]);
+          ft245_write_char(a[5]);
     	}
         ft245_write_rom_string_number(res); // OK or NO
       }
       CLEARBIT( PORTD, PD5); // LED-0 low
+      code = 'N';
+      break;
+    case 'O':
+      t1ovf_required = data;
+      ft245_write_char('O');
+      ft245_write_rom_string_number(0); // OK
+      code = 'N';
+      break;
+    case 'F':
+      OCR1AL = data;
+      OCR1AH = comm;
+      ft245_write_char('F');
+      ft245_write_rom_string_number(0); // OK
       code = 'N';
       break;
     case 'a': // external start interrupt
@@ -477,6 +492,9 @@ stop4:
       CLEARBIT( EIMSK, INT7);
       ft245_write_char('e');
       ft245_write_rom_string_number(0); // OK
+      code = 'N';
+      break;
+    case 'M': // monitor counts signal
       code = 'N';
       break;
     case 'X': // Test acquisition (charge-discharge)
@@ -690,8 +708,8 @@ void init(void)
   // enable timer/counter-1 overflow interrupt
   SETBITS( TIMSK, _BV(TOIE1) | _BV(OCIE1A));
   // reset timer/counter-1 overflow interrupt
-//  SETBIT( TIFR, TOV1);
-  TIFR = _BV(TOV1);
+//  SETBITS( TIFR, _BV(TOV1) | _BV(OCF1A));
+  TIFR = _BV(TOV1) | _BV(OCF1A);
 
   // initialize timer/counter-2
   // TCNT2 = 0;
@@ -813,7 +831,8 @@ void ft245_write_external_counter(void)
 
 void ft245_write_hp206c_temperature_pressure(uint8_t adc_cvt)
 {
-  uint8_t res, adc[6] = {};
+  uint8_t res;
+  uint8_t a[6] = {};
   res = i2c_start(HP206C_I2C_WRITE); // set device address and write mode
   if (res)
   {
@@ -843,21 +862,21 @@ void ft245_write_hp206c_temperature_pressure(uint8_t adc_cvt)
   {
     goto stopP;
   }
-  adc[0] = i2c_readAck(); // read ADC byte 5
-  adc[1] = i2c_readAck(); // read ADC byte 4
-  adc[2] = i2c_readAck(); // read ADC byte 3
-  adc[3] = i2c_readAck(); // read ADC byte 2
-  adc[4] = i2c_readAck(); // read ADC byte 1
-  adc[5] = i2c_readNak(); // read ADC byte 0
+  a[0] = i2c_readAck(); // read ADC byte 5
+  a[1] = i2c_readAck(); // read ADC byte 4
+  a[2] = i2c_readAck(); // read ADC byte 3
+  a[3] = i2c_readAck(); // read ADC byte 2
+  a[4] = i2c_readAck(); // read ADC byte 1
+  a[5] = i2c_readNak(); // read ADC byte 0
 stopP:
   i2c_stop();
   ft245_write_char('P');
-  ft245_write_char(adc[0]);
-  ft245_write_char(adc[1]);
-  ft245_write_char(adc[2]);
-  ft245_write_char(adc[3]);
-  ft245_write_char(adc[4]);
-  ft245_write_char(adc[5]);
+  ft245_write_char(a[0]);
+  ft245_write_char(a[1]);
+  ft245_write_char(a[2]);
+  ft245_write_char(a[3]);
+  ft245_write_char(a[4]);
+  ft245_write_char(a[5]);
   ft245_write_rom_string_number(res); // OK or NO
 }
 
