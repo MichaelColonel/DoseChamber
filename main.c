@@ -64,8 +64,13 @@
 #define PRESCALER                                                  1024
 #define VALUE                   (F_CPU / (2UL * PRESCALER * CLOCK) - 1)
 #define CALC_VALUE( P, F)               (F_CPU / (2UL * (P) * (F)) - 1)
+#define CALC_TIME(P, T)             (F_CPU / ((P) * (1000.f / (T)) - 1)
+
 #define SAMPLES                                                100000UL
 #define SAMPLES1K                                                   100
+#define SAMPLES1K_MIN                                                10
+#define SAMPLES1K_MAX                                               250
+
 // HP206C I2C slave address
 #define HP206C_I2C_SLA                                             0xEC
 #define HP206C_I2C_READ                      (HP206C_I2C_SLA + TW_READ)
@@ -75,12 +80,14 @@ const char OK_string[] PROGMEM = "OK";
 const char NO_string[] PROGMEM = "NO";
 const char Start_string[] PROGMEM = "Start";
 const char Finish_string[] PROGMEM = "Finish";
+const char Abort_string[] PROGMEM = "Abort";
 
 PGM_P const strings[] PROGMEM = {
   OK_string,
   NO_string,
   Start_string,
-  Finish_string
+  Finish_string,
+  Abort_string
 };
 
 enum ChargeStateType {
@@ -89,6 +96,12 @@ enum ChargeStateType {
   STATE_IDLE = 8,
   STATE_DISCHARGE = 11
 };
+
+enum ExtractionSignalType {
+	EXTRACTION_IDLE,
+	EXTRACTION_SIGNAL,
+	EXTRACTION_START
+} volatile exflag = EXTRACTION_IDLE; // slow extraction flag
 
 volatile uint8_t code = 'N';
 volatile uint8_t state = STATE_BEGIN;
@@ -100,6 +113,11 @@ static uint8_t chnl; // 2-bit channels parameter for ACD_CVT command
 static uint8_t t1ovf_required = 0xFF;
 static uint8_t s1k = SAMPLES1K; // samples * 1000
 //volatile uint32_t samples = SAMPLES;
+
+// delay time between extraction signal and start of acquisition
+static uint16_t delay_time = 60; // '0'-'9' (0 - 450 ms, step 50 ms)
+// acquisition time after delay
+static uint16_t acquisition_time = 900; // '0'-'F' (100 - 1600 ms, step 100 ms)
 
 void init(void) __attribute__((naked,section(".init3")));
 static void ft245_write_rom_string(PGM_P str);
@@ -169,6 +187,8 @@ ISR(INT6_vect) // INT6 interrupt (FT245 - interruption signal)
     case '2': // Type-2 command for HP206C (write data to the register)
     case 'O': // Frequency counter overflow value
     case 'F': // Frequency counter compare value
+    case 'd': // Set delay time
+    case 'D': // Set acquisition time
       code = buffer[0];
       comm = buffer[1]; // register address, or high byte (for 'O', 'F')
       data = buffer[2]; // register data, or low byte (for 'O', 'F')
@@ -195,8 +215,45 @@ ISR(INT6_vect) // INT6 interrupt (FT245 - interruption signal)
 
 ISR(INT7_vect) // INT7 interrupt (Extraction cycle)
 {
-  SETBIT(PORTD, PD7); // LED-1 high
-  code = 'A';
+//  SETBIT(PORTD, PD7); // LED-1 high
+//  code = 'A';
+
+  CLEARBIT(EIMSK, INT7); // Disable INT7
+
+  if (delay_time > 0)
+  {
+	OCR3A = CALC_TIME(1024, delay_time);
+	SETBITS(TCCR3B, _BV(CS32) | _BV(CS30)); // start timer/counter-3 for (default 50 ms) delay time
+	exflag = EXTRACTION_SIGNAL;
+	code = 'l'; // dose camera charging
+  }
+  else
+  {
+    OCR3A = CALC_TIME(1024, acquisition_time);
+    exflag = EXTRACTION_START;
+    SETBITS(TCCR3B, _BV(CS32) | _BV(CS30)); // start timer/counter-3 for (default 900 ms) acquisition time
+	code = 'L'; // extraction cycle started
+  }
+}
+
+ISR(TIMER3_COMPA_vect) // timer/counter-3 CTC COMPA interrupt
+{
+  CLEARBITS(TCCR3B, _BV(CS32) | _BV(CS30)); // stop timer/counter-3
+  TCNT3 = 0; // clear timer/counter-3
+
+  switch (exflag) {
+  case EXTRACTION_SIGNAL:
+    OCR3A = CALC_TIME(1024, acquisition_time);
+
+	exflag = EXTRACTION_START;
+	code = 'L'; // extraction cycle started
+	break;
+  case EXTRACTION_START:
+	code = 'Q'; // extraction cycle finished
+	break;
+  default:
+	break;
+  }
 }
 
 int main(int argc, char** argv)
@@ -329,6 +386,38 @@ stop4:
       CLEARBIT(PORTD, PD5); // LED-0 low
       code = 'N';
       break;
+    case 'd':
+      {
+        uint16_t v = (comm << CHAR_BIT) | data;
+        ft245_write_char('d');
+        if (v)
+        {
+          delay_time = v;
+          ft245_write_rom_string_number(0); // OK
+        }
+        else
+        {
+          ft245_write_rom_string_number(1); // NO
+        }
+      }
+      code = 'N';
+      break;
+    case 'D':
+      {
+        uint16_t v = (comm << CHAR_BIT) | data;
+        ft245_write_char('D');
+        if (v)
+        {
+          acquisition_time = v;
+          ft245_write_rom_string_number(0); // OK
+        }
+        else
+        {
+          ft245_write_rom_string_number(1); // NO
+        }
+      }
+      code = 'N';
+      break;
     case 'O':
       CLEARBITS(TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10)); // stop T1 external counter
       t1ovf_required = comm;
@@ -346,36 +435,37 @@ stop4:
       break;
     case 'a': // external start interrupt
     case 'A': // external start command
+      ft245_write_rom_string_number(2); // Start
       CLEARBIT(PORTB, PB4); // MEGA_K2 - low
       SETBIT(PORTB, PB3); // MEGA_K1 - high
       delay_mul_10ms(15); // 150 ms
       CLEARBIT( PORTB, PB3); // MEGA_K1 - low
+      // Stop timer/counter-2
+      CLEARBITS(TCCR2, _BV(CS22) | _BV(CS20));
       // T1 external counter
       CLEARBITS(TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10)); // stop T1 external counter
       t1ovf = 0;
       set_t1_counter(0);
-//      SETBIT( TIFR, TOV1); // reset TIMER1_TOV interrupt
-      TIFR = _BV(TOV1); // reset TIMER1_TOV interrupt
+      TIFR = _BV(TOV1) | _BV(OCF1A); // reset TIMER1_TOV, TIMER1_COMPA interrupts
       SETBITS(TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10)); // start T1 external counter
-      ft245_write_rom_string_number(2); // Start
       PORTA = 0xFF; // PORTA - input
       PORTF = 0xFF; // PORTF - input
       SETBIT(PORTE, PE2); // Start ADC
-//      PORTC = 0x00; // PORTC - output
       DDRC = 0xFF; // PORTC - output
       SETBIT(PORTD, PD5); // LED-0 high
       for (uint8_t i = 0; i < s1k; ++i)
       {
-    	if (code != 'a' || code != 'A')
-        {
-          break;
-        }
+      	if (code != 'a' || code != 'A')
+      	{
+      	  break;
+      	}
         for (uint8_t j = 0; j < 100; ++j)
         {
           for (uint8_t k = 0; k < 10; ++k)
           {
             loop_until_bit_is_set(PINE, PINE5); // wait for ADC data is ready
-            uint8_t adc_low = PINA, adc_high = PINF;
+            uint8_t adc_low = PINA;
+            uint8_t adc_high = PINF;
 
             loop_until_bit_is_clear(PING, PING2); // Wait TXE# ready to write
             PORTC = adc_low; // Write ADC low byte data
@@ -410,17 +500,16 @@ stop4:
       ft245_write_external_counter();
       // write ADC_CVT==0b01001100 (0x4C) command, OSR=512
       ft245_write_hp206c_temperature_pressure(0x4C);
-      if (code == 'a' || code == 'A') // otherwise execute new command
-      {
-        code = 'N';
-      }
+  	  if (code == 'a' || code == 'A')
+  	  {
+  	    code = 'N';
+  	  }
       break;
     case 'B': // data acquisition and transfer
       ft245_write_rom_string_number(2); // Start
       PORTA = 0xFF; // PORTA - input
       PORTF = 0xFF; // PORTF - input
       SETBIT(PORTE, PE2); // Start ADC
-//      PORTC = 0x00; // PORTC - output
       DDRC = 0xFF; // PORTC - output
       SETBIT(PORTD, PD5); // LED-0 high
       for (uint8_t i = 0; i < s1k; ++i)
@@ -458,38 +547,11 @@ stop4:
       code = 'N';
       break;
     case 'C':
-//        CLEARBITS(TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10));
-//        t1ovf = 0;
-//        set_t1_counter(0);
-//        TIFR = _BV(TOV1);
-//        SETBITS(TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10));
-//        delay_mul_10ms(100); // 1000 ms
-//        CLEARBITS(TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10));
       ft245_write_external_counter();
-      code = 'N';
-      break;
-    case 'D': // ADC data
-/*
-      if (samples)
-      {
-        uint8_t lb = PINA; // low bite
-        uint8_t hb = PINF; // high bite
-        ft245_write_char(lb);
-        ft245_write_char(hb);
-      }
-      else
-      {
-        PORTA = 0x00; // PORTA - HiZ
-        PORTF = 0x00; // PORTF - HiZ
-        CLEARBIT(PORTE, PE2); // Stop ADC
-        ft245_write_rom_string_number(3); // Finish
-      }
-*/
       code = 'N';
       break;
     case 'E': // enable external start
       // Reset INT7 interrupt
-//      SETBIT( EIFR, INTF7);
       EIFR = _BV(INTF7);
       // INT7 interrupt enable
       SETBIT(EIMSK, INT7);
@@ -507,7 +569,7 @@ stop4:
     case 'M': // custom number of samples multiplied by 1000
       {
         uint8_t res = 0;
-        if (comm <= SAMPLES1K)
+        if (comm >= SAMPLES1K_MIN && comm <= SAMPLES1K_MAX)
         {
           s1k = comm;
         }
@@ -532,12 +594,10 @@ stop4:
       PORTA = 0xFF; // PORTA - input
       PORTF = 0xFF; // PORTF - input
       SETBIT(PORTE, PE2); // Start ADC
-//      PORTC = 0x00; // PORTC - output
       DDRC = 0xFF; // PORTC - output
       SETBIT(PORTB, PB3); // MEGA_K1 - high
       // 100 ms timer delay
       TCNT2 = 0;
-//      SETBIT( TIFR, OCF2);
       TIFR = _BV(OCF2);
       SETBITS(TCCR2, _BV(CS22) | _BV(CS20));
       while (state < STATE_CHARGE)
@@ -686,6 +746,70 @@ stop4:
       CLEARBIT( PORTD, PD5); // LED-0 low
       code = 'N';
       break;
+    case 'l': // End of acceleration cycle
+      CLEARBIT(PORTB, PB4); // MEGA_K2 - low
+      code = 'N';
+      break;
+    case 'L':
+      delay_mul_10ms(15); // 150 ms
+      CLEARBIT( PORTB, PB3); // MEGA_K1 - low
+      // Stop timer/counter-2
+      CLEARBITS(TCCR2, _BV(CS22) | _BV(CS20));
+      // T1 external counter
+      CLEARBITS(TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10)); // stop T1 external counter
+      t1ovf = 0;
+      set_t1_counter(0);
+      TIFR = _BV(TOV1) | _BV(OCF1A); // reset TIMER1_TOV, TIMER1_COMPA interrupts
+      SETBITS(TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10)); // start T1 external counter
+      PORTA = 0xFF; // PORTA - input
+      PORTF = 0xFF; // PORTF - input
+      SETBIT(PORTE, PE2); // Start ADC
+      DDRC = 0xFF; // PORTC - output
+      SETBIT(PORTD, PD5); // LED-0 high
+      for (uint8_t i = 0; i < s1k; ++i)
+      {
+        for (uint8_t j = 0; j < 100; ++j)
+        {
+          for (uint8_t k = 0; k < 10; ++k)
+          {
+        	if (code == 'Q') // stop acquisition by timer-3
+        	{
+        	  goto abrt;
+        	}
+            loop_until_bit_is_set(PINE, PINE5); // wait for ADC data is ready
+            uint8_t adc_low = PINA;
+            uint8_t adc_high = PINF;
+
+            loop_until_bit_is_clear(PING, PING2); // Wait TXE# ready to write
+            PORTC = adc_low; // Write ADC low byte data
+            SETBIT(PORTG, PG1); // WR - High level
+            CLEARBIT(PORTG, PG1); // WR - Low level
+
+            loop_until_bit_is_clear(PING, PING2); // Wait TXE# ready to write
+            PORTC = adc_high; // Write ADC high byte data
+            SETBIT(PORTG, PG1); // WR - High level
+            CLEARBIT(PORTG, PG1); // WR - Low level
+
+            // next ADC strobe
+            CLEARBIT(PORTE, PE3);
+            SETBIT(PORTE, PE3);
+          }
+        }
+      }
+abrt:
+      CLEARBIT(PORTD, PD5); // LED-0 low
+      PORTA = 0x00; // PORTA - HiZ
+      PORTF = 0x00; // PORTF - HiZ
+      PORTC = 0x00; // PORTC - HiZ
+      DDRC = 0x00;
+      CLEARBITS(TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10)); // Stop T1
+      CLEARBIT(PORTE, PE2); // Stop ADC
+      ft245_write_rom_string_number(3); // Finish
+      CLEARBIT(PORTD, PD7); // LED-1 low
+      SETBIT(PORTB, PB4); // MEGA_K2 - high
+      CLEARBIT(PORTB, PB4); // MEGA_K2 - low
+      code = 'N';
+      break;
     case 'N':
     default:
       code = 'N';
@@ -733,7 +857,9 @@ void init(void)
   // enable timer/counter-1 external clock source rising edge and normal mode
   SETBITS(TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10));
   // enable timer/counter-1 overflow interrupt
-  SETBITS(TIMSK, _BV(TOIE1) | _BV(OCIE1A));
+  SETBIT(TIMSK, TOIE1);
+//  SETBITS(TIMSK, _BV(TOIE1) | _BV(OCIE1A));
+//  CLEARBIT(TIMSK, OCIE1A); // disable TIMER1_COMPA interrupt
   // reset timer/counter-1 overflow interrupt
 //  SETBITS( TIFR, _BV(TOV1) | _BV(OCF1A));
   TIFR = _BV(TOV1) | _BV(OCF1A);
@@ -751,6 +877,21 @@ void init(void)
 //  SETBIT( TIFR, OCF2);
   TIFR = _BV(OCF2);
 
+  // Timer for spill signal
+  // clear timer/counter-3 (Normal Mode)
+//	TCCR3A = 0;
+//	TCCR3B = 0;
+  // initialize timer/counter-3
+//	TCNT3 = 0;
+  // initialize compare value
+  OCR3A = 3124; // 3124 = 5Hz
+
+  // enable timer/counter-3 CTC mode, 1024 prescaler
+  SETBIT(TCCR3B, WGM32);
+  // enable Output Compare A Match Interrupt
+//	SETBIT( ETIFR, OCF3A); // Clear interrupt flag
+  SETBIT(ETIMSK, OCIE3A);
+
   // Analog Comparator: Off
   SETBIT( ACSR, ACD);
 
@@ -765,7 +906,7 @@ void init(void)
   // Reset interrupts
 //  SETBITS( EIFR, _BV(INTF5) | _BV(INTF6) | _BV(INTF7));
 //  SETBITS( EIFR, _BV(INTF6) | _BV(INTF7));
-  EIFR = _BV(INTF6) | _BV(INTF7);
+  EIFR = _BV(INTF6);
 
   // I2C
   i2c_init();
@@ -792,7 +933,6 @@ void init(void)
 
 void ft245_write_char(uint8_t c)
 {
-//  PORTC = 0x00; // PORTC - Output
   DDRC = 0xFF; // PORTC - Output
 
   loop_until_bit_is_clear(PING, PING2); // Wait TXE# ready to write
@@ -814,7 +954,6 @@ void ft245_write_rom_string_number(uint8_t num)
 
 void ft245_write_rom_string(PGM_P str)
 {
-//  PORTC = 0x00; // PORTC - Output
   DDRC = 0xFF; // PORTC - Output
 
   for (char c = pgm_read_byte(str); c; ++str, c = pgm_read_byte(str))
@@ -907,13 +1046,3 @@ stopP:
   ft245_write_rom_string_number(res); // OK or NO
 }
 
-/*
-uint16_t get_t1_counter(void)
-{
-  uint8_t sreg = SREG;
-  cli();
-  uint16_t c = TCNT1;
-  SREG = sreg;
-  return c;
-}
-*/
