@@ -1,0 +1,99 @@
+/*
+ *      This program is free software; you can redistribute it and/or modify
+ *      it under the terms of the GNU General Public License as published by
+ *      the Free Software Foundation; either version 2 of the License, or
+ *      (at your option) any later version.
+ *
+ *      This program is distributed in the hope that it will be useful,
+ *      but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *      MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *      GNU General Public License for more details.
+ *
+ *      You should have received a copy of the GNU General Public License
+ *      along with this program; if not, write to the Free Software
+ *      Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston,
+ *      MA 02110-1301, USA.
+ */
+
+// 16 MHz Quartz resonator
+// Fuse bytes E:0xFF, H:0xC9, L:0xFF -- Disable JTAG, Disable ATmega103 compatibility mode
+
+// AVRDude for fuse bytes (16 MHz Quartz resonator)
+// avrdude -pm64 -cavr910 -P/dev/ttyACM_AVR910 -b4800 -u -Uhfuse:w:0xC9:m -Ulfuse:w:0xFF:m -Uefuse:w:0xFF:m
+
+// AVRDude for flash hex firmware
+// avrdude -pm64 -cavr910 -P/dev/ttyACM_AVR910 -b4800 -Uflash:w:Cabin26A_DoseChamber.hex:a
+
+#include <avr/io.h>
+#include <avr/interrupt.h>
+#include <avr/pgmspace.h>
+
+#include <util/atomic.h>
+#include <util/delay.h>
+#include <util/crc16.h>
+#include <util/twi.h> // for I2C
+
+#include <ctype.h>
+#include <stdint.h>
+#include <limits.h>
+#include <string.h>
+#include <stdlib.h>
+#include <stdbool.h>
+
+#include "i2cmaster.h"
+
+#define SETBITS( REG, BITS)                 ((REG) |= (BITS))
+#define CLEARBITS( REG, BITS)              ((REG) &= ~(BITS))
+#define TOGGLEBITS( REG, BITS)              ((REG) ^= (BITS))
+#define SETBIT( REG, BIT)             SETBITS( REG, _BV(BIT))
+#define CLEARBIT( REG, BIT)         CLEARBITS( REG, _BV(BIT))
+#define TOGGLEBIT( REG, BIT)       TOGGLEBITS( REG, _BV(BIT))
+#define BITSSET( REG, BITS)      (((REG) & (BITS)) == (BITS))
+#define BITSCLEAR( REG, BITS)         (((REG) & (BITS)) == 0)
+#define BITVAL( REG, BIT)              (((REG) >> (BIT)) & 1)
+
+#define SETVAL( REG, BIT, value) ((value) ? \
+    SETBIT( REG, BIT) : CLEARBIT( REG, BIT))
+
+/* CPU frequency */
+#ifndef F_CPU
+#define F_CPU                                                16000000UL
+#endif
+
+#define CLOCK                                                      0.5F
+#define PRESCALER                                                  1024
+#define VALUE                   (F_CPU / (2UL * PRESCALER * CLOCK) - 1)
+#define CALC_VALUE( P, F)               (F_CPU / (2UL * (P) * (F)) - 1)
+#define SAMPLES                                                100000UL
+
+// HP206C I2C slave address
+#define HP206C_I2C_SLA                                             0xEC
+#define HP206C_I2C_READ                      (HP206C_I2C_SLA + TW_READ)
+#define HP206C_I2C_WRITE                    (HP206C_I2C_SLA + TW_WRITE)
+
+void init(void) __attribute__((naked,section(".init3")));
+
+int main(int argc, char** argv)
+{
+  while (1)
+  {
+    uint8_t res = i2c_start(HP206C_I2C_WRITE); // set device address and write mode
+//    if (!res)
+    {
+      res = i2c_write(170); // 170
+      res = i2c_write(204); // 204
+    }
+    (void)res;
+    i2c_stop();
+    _delay_ms(0.1);
+  }
+  return EXIT_SUCCESS;
+}
+
+void init(void)
+{
+  SETBIT( ACSR, ACD);
+  // I2C
+  i2c_init();
+}
+

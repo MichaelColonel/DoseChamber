@@ -1,0 +1,224 @@
+/*
+ *      This program is free software; you can redistribute it and/or modify
+ *      it under the terms of the GNU General Public License as published by
+ *      the Free Software Foundation; either version 2 of the License, or
+ *      (at your option) any later version.
+ *
+ *      This program is distributed in the hope that it will be useful,
+ *      but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *      MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *      GNU General Public License for more details.
+ *
+ *      You should have received a copy of the GNU General Public License
+ *      along with this program; if not, write to the Free Software
+ *      Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston,
+ *      MA 02110-1301, USA.
+ */
+
+// 16 MHz Quartz resonator
+// Fuse bytes E:0xFF, H:0xC9, L:0xFF -- Disable JTAG, Disable ATmega103 compatibility mode
+
+// AVRDude for fuse bytes (16 MHz Quartz resonator)
+// avrdude -pm64 -cavr910 -P/dev/ttyACM_AVR910 -b4800 -u -Uhfuse:w:0xC9:m -Ulfuse:w:0xFF:m -Uefuse:w:0xFF:m
+
+// AVRDude for flash hex firmware
+// avrdude -pm64 -cavr910 -P/dev/ttyACM_AVR910 -b4800 -Uflash:w:Cabin26A_DoseChamber.hex:a
+
+#include <avr/io.h>
+#include <avr/interrupt.h>
+#include <avr/pgmspace.h>
+
+#include <util/atomic.h>
+#include <util/delay.h>
+#include <util/crc16.h>
+#include <util/twi.h> // for I2C
+
+#include <ctype.h>
+#include <stdint.h>
+#include <limits.h>
+#include <string.h>
+#include <stdlib.h>
+#include <stdbool.h>
+
+#include "i2cmaster.h"
+
+#define SETBITS( REG, BITS)                 ((REG) |= (BITS))
+#define CLEARBITS( REG, BITS)              ((REG) &= ~(BITS))
+#define TOGGLEBITS( REG, BITS)              ((REG) ^= (BITS))
+#define SETBIT( REG, BIT)             SETBITS( REG, _BV(BIT))
+#define CLEARBIT( REG, BIT)         CLEARBITS( REG, _BV(BIT))
+#define TOGGLEBIT( REG, BIT)       TOGGLEBITS( REG, _BV(BIT))
+#define BITSSET( REG, BITS)      (((REG) & (BITS)) == (BITS))
+#define BITSCLEAR( REG, BITS)         (((REG) & (BITS)) == 0)
+#define BITVAL( REG, BIT)              (((REG) >> (BIT)) & 1)
+
+#define SETVAL( REG, BIT, value) ((value) ? \
+    SETBIT( REG, BIT) : CLEARBIT( REG, BIT))
+
+/* CPU frequency */
+#ifndef F_CPU
+#define F_CPU                                                16000000UL
+#endif
+
+#define CLOCK                                                      0.5F
+#define PRESCALER                                                  1024
+#define VALUE                   (F_CPU / (2UL * PRESCALER * CLOCK) - 1)
+#define CALC_VALUE( P, F)               (F_CPU / (2UL * (P) * (F)) - 1)
+#define SAMPLES                                                100000UL
+
+// HP206C I2C slave address
+#define HP206C_I2C_SLA                                             0xEC
+#define HP206C_I2C_READ                      (HP206C_I2C_SLA + TW_READ)
+#define HP206C_I2C_WRITE                    (HP206C_I2C_SLA + TW_WRITE)
+
+//volatile uint32_t samples = SAMPLES;
+
+void init(void) __attribute__((naked,section(".init3")));
+
+// Increment value from motor counter sensor
+ISR(TIMER1_OVF_vect) // timer/counter-1 overflow interrupt
+{
+}
+
+// 33 ms delay
+ISR(TIMER2_COMP_vect) // timer/counter-2 compare interrupt
+{
+}
+
+// 0.5 Hz Extraction cycle timeout
+ISR(TIMER3_COMPA_vect) // timer/counter-3 compare interrupt
+{
+}
+/*
+ISR(INT5_vect) // INT5 interrupt (ADC data ready)
+{
+}
+*/
+ISR(INT6_vect) // INT6 interrupt (FT245 - interruption signal)
+{
+}
+
+ISR(INT7_vect) // INT7 interrupt (Extraction cycle)
+{
+}
+
+int main(int argc, char** argv)
+{
+  while (1)
+  {
+	CLEARBIT( PORTD, PD7); // LED-1 low
+	CLEARBIT( PORTD, PD5); // LED-0 low
+  	uint8_t res;
+   	res = i2c_start(HP206C_I2C_WRITE); // set device address and write mode
+   	if (!res)
+   	{
+   	  SETBIT( PORTD, PD5); // LED-0 high
+   	  res = i2c_write(0x06); // SOFT_RST command
+   	  if (!res)
+   	  {
+        SETBIT( PORTD, PD7); // LED-1 high
+   	  }
+    }
+    i2c_stop();
+    _delay_us(5.);
+	CLEARBIT( PORTD, PD7); // LED-1 low
+	CLEARBIT( PORTD, PD5); // LED-0 low
+   	res = i2c_rep_start(HP206C_I2C_WRITE); // set device address and write mode
+   	if (!res)
+   	{
+   	  SETBIT( PORTD, PD5); // LED-0 high
+   	  res = i2c_write(0x4C); // set ADC conversion
+   	  if (!res)
+   	  {
+   	    SETBIT( PORTD, PD7); // LED-1 high
+   	  }
+    }
+    i2c_stop();
+    _delay_us(5.);
+  }
+  return EXIT_SUCCESS;
+}
+
+void init(void)
+{
+  // Global interrupts disabled
+  cli();
+
+  // PORTA - HiZ, ADC low byte, use PINA to get a value
+  // PORTF - HiZ, ADC high byte, use PINF to get a value
+  SETBIT( DDRE, DDE2); // PE2 - output, low, ADC start signal
+  SETBIT( DDRE, DDE3); // PE3 - output
+  SETBIT( PORTE, PE3); // PE3 - high
+
+  SETBIT( DDRB, DDB3); // PB3 - output, low, MEGA_K1
+  SETBIT( DDRB, DDB4); // PB4 - output, low, MEGA_K2
+
+  SETBIT( DDRG, DDG1); // PG1 - output, WR strobe signal of FT245B
+  CLEARBIT( PORTG, PG1); // PG1 - low
+
+  SETBIT( DDRG, DDG0); // PG0 - output, RD# strobe signal of FT245B
+  SETBIT( PORTG, PG0); // PG0 - high
+
+  SETBIT( PORTG, PG2); // PG2 - input, TXE# of FT245B
+  SETBIT( PORTE, PE6); // PE6 - input, INT6, RXF# of FT245B
+
+  SETBIT( PORTE, PE5); // PE5 - input, INT5, ADC data is ready
+  SETBIT( PORTE, PE7); // PE7 - input, INT7, NCU (extraction cycle begins)
+
+  SETBIT( DDRD, DDD5); // PD5 - output, LED-0
+  SETBIT( PORTD, PD6); // PD6 - input, external counter T1
+  SETBIT( DDRD, DDD7); // PD7 - output, LED-1
+
+  // Timer/counter-1 -- T1 external clock
+  // enable timer/counter-1 external clock source rising edge and normal mode
+  SETBITS( TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10));
+  // enable timer/counter-1 overflow interrupt
+  SETBIT( TIMSK, TOIE1);
+  // reset timer/counter-1 overflow interrupt
+  SETBIT( TIFR, TOV1);
+
+  // initialize timer/counter-2
+  // TCNT2 = 0;
+  // initialize compare value
+  OCR2 = (uint8_t)CALC_VALUE(PRESCALER,31); // 32.2 ms
+  // enable timer/counter-2 CTC mode, 1024 prescaler
+//  SETBITS( TCCR2, _BV(WGM21) | _BV(CS22) | _BV(CS20));
+  SETBIT( TCCR2, WGM21);
+  // enable timer/counter-2 Output Compare A Match Interrupt
+  SETBIT( TIMSK, OCIE2);
+  // reset timer/counter-2 Output Compare A Match Interrupt
+  SETBIT( TIFR, OCF2);
+
+  // initialize timer/counter-3
+  // TCNT3 = 0;
+  // initialize compare value
+  OCR3A = (uint16_t)VALUE; // 0.5 Hz
+  // enable timer/counter-3 CTC mode, 1024 prescaler
+//  SETBITS( TCCR3B, _BV(WGM32) | _BV(CS32) | _BV(CS30));
+  SETBIT( TCCR3B, WGM32);
+  // enable Output Compare A Match Interrupt
+  SETBIT( ETIMSK, OCIE3A);
+  // reset Output Compare A Match Interrupt
+  SETBIT( ETIFR, OCF3A);
+
+  // Analog Comparator: Off
+  SETBIT( ACSR, ACD);
+
+  // External interrupt INT5, INT6, INT7
+  // INT6, INT7 falling edge interrupt
+  // INT5 rising edge interrupt
+//  SETBITS( EICRB, _BV(ISC51) | _BV(ISC50) | _BV(ISC61) | _BV(ISC71));
+  SETBITS( EICRB, _BV(ISC61) | _BV(ISC71));
+  // INT5, INT6, INT7 interrupt enable
+//  SETBITS( EIMSK, _BV(INT5) | _BV(INT6) | _BV(INT7));
+  SETBITS( EIMSK, _BV(INT6) | _BV(INT7));
+  // Reset interrupts
+//  SETBITS( EIFR, _BV(INTF5) | _BV(INTF6) | _BV(INTF7));
+  SETBITS( EIFR, _BV(INTF6) | _BV(INTF7));
+
+  // I2C
+  i2c_init();
+  // Global interrupts enabled
+  sei();
+}
+

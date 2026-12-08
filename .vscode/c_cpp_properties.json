@@ -1,0 +1,31 @@
+{
+    "configurations": [
+        {
+            "name": "AVR",
+            "intelliSenseMode": "${default}",
+            "compilerPath": "/usr/bin/avr-c++",
+            "cStandard": "gnu99",
+            "cppStandard": "c++98",
+            "includePath": [
+                "/usr/avr/include/**",
+                "/usr/avr/include/avr/**",
+                "/usr/avr/include/util/**"
+            ],
+            "compilerArgs": [
+                "-g",
+                "-Os",
+                "-Wall",
+                "-Wextra",
+                "-fpermissive",
+                "-fno-exceptions",
+                "-fno-threadsafe-statics",
+                "-ffunction-sections",
+                "-fdata-sections",
+                "-pipe",
+                "-mmcu=m64",
+                "-DF_CPU=16000000UL"
+            ]
+        }
+    ],
+    "version": 4
+}
