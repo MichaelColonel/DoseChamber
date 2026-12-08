@@ -64,12 +64,14 @@
 #define PRESCALER                                                  1024
 #define VALUE                   (F_CPU / (2UL * PRESCALER * CLOCK) - 1)
 #define CALC_VALUE( P, F)               (F_CPU / (2UL * (P) * (F)) - 1)
-#define CALC_TIME(P, T)             (F_CPU / ((P) * (1000.f / (T)) - 1)
+#define CALC_TIME(P, T)            (F_CPU / ((P) * (1000.f / (T))) - 1)
 
 #define SAMPLES                                                100000UL
 #define SAMPLES1K                                                   100
 #define SAMPLES1K_MIN                                                10
 #define SAMPLES1K_MAX                                               250
+
+#define TIME_MIN_MS                                                  50
 
 // HP206C I2C slave address
 #define HP206C_I2C_SLA                                             0xEC
@@ -164,7 +166,7 @@ ISR(INT6_vect) // INT6 interrupt (FT245 - interruption signal)
   static uint8_t pos;
   PORTC = 0xFF; // PORTC - Input
   DDRC = 0x00;
-  TOGGLEBIT(PORTD, PD5); // flip-flop LED-0
+//  TOGGLEBIT(PORTD, PD5); // flip-flop LED-0
   loop_until_bit_is_clear(PINE, PINE6); // Wait RXF# ready to read
   CLEARBIT(PORTG, PG0); // RD# - Low level
   _delay_us(0.1); // T1+T3 time FT245 FIFO read cycle
@@ -198,11 +200,14 @@ ISR(INT6_vect) // INT6 interrupt (FT245 - interruption signal)
     case 'C': // T1 Counter
     case 'E': // Enable external start
     case 'e': // Disable external start
+    case 'I': // Enable Hardware NCU (KC, NofAC) external interruption
+    case 'i': // Enable Software NCU (KC, NofAC) external interruption
     case 'y': // K1 low
     case 'Y': // K1 high
     case 'z': // K2 low
     case 'Z': // K2 high
     case 'X': // Test data (charge-discharge acquisition)
+    case 'x': // Software interrupt
       code = buffer[0];
       break;
     default:
@@ -218,7 +223,7 @@ ISR(INT7_vect) // INT7 interrupt (Extraction cycle)
 //  SETBIT(PORTD, PD7); // LED-1 high
 //  code = 'A';
 
-  CLEARBIT(EIMSK, INT7); // Disable INT7
+//  CLEARBIT(EIMSK, INT7); // Disable INT7
 
   if (delay_time > 0)
   {
@@ -244,11 +249,12 @@ ISR(TIMER3_COMPA_vect) // timer/counter-3 CTC COMPA interrupt
   switch (exflag) {
   case EXTRACTION_SIGNAL:
     OCR3A = CALC_TIME(1024, acquisition_time);
-
+    SETBITS(TCCR3B, _BV(CS32) | _BV(CS30)); // start timer/counter-3
 	exflag = EXTRACTION_START;
 	code = 'L'; // extraction cycle started
 	break;
   case EXTRACTION_START:
+	exflag = EXTRACTION_IDLE;
 	code = 'Q'; // extraction cycle finished
 	break;
   default:
@@ -390,7 +396,7 @@ stop4:
       {
         uint16_t v = (comm << CHAR_BIT) | data;
         ft245_write_char('d');
-        if (v)
+        if (v >= TIME_MIN_MS)
         {
           delay_time = v;
           ft245_write_rom_string_number(0); // OK
@@ -406,7 +412,7 @@ stop4:
       {
         uint16_t v = (comm << CHAR_BIT) | data;
         ft245_write_char('D');
-        if (v)
+        if (v >= TIME_MIN_MS)
         {
           acquisition_time = v;
           ft245_write_rom_string_number(0); // OK
@@ -430,6 +436,52 @@ stop4:
       OCR1AL = data;
       OCR1AH = comm;
       ft245_write_char('F');
+      ft245_write_rom_string_number(0); // OK
+      code = 'N';
+      break;
+    case 'I':
+      {
+        // disable/enable INT7 if it's set
+    	if (bit_is_set(EIMSK, INT7))
+    	{
+    	  // INT7 interrupt disable
+          CLEARBIT(EIMSK, INT7);
+          CLEARBIT(DDRE, DDE7); // PE7 - input
+
+          // Reset INT7 interrupt
+          EIFR = _BV(INTF7);
+          // INT7 interrupt enable
+          SETBIT(EIMSK, INT7);
+    	}
+    	else
+    	{
+    	  CLEARBIT(DDRE, DDE7); // PE7 - input
+    	}
+      }
+      ft245_write_char('I');
+      ft245_write_rom_string_number(0); // OK
+      code = 'N';
+      break;
+    case 'i':
+      {
+        // disable/enable INT7 if it's set
+    	if (bit_is_set(EIMSK, INT7))
+    	{
+    	  // INT7 interrupt disable
+          CLEARBIT(EIMSK, INT7);
+          SETBIT(DDRE, DDE7); // PE7 - output
+
+          // Reset INT7 interrupt
+          EIFR = _BV(INTF7);
+          // INT7 interrupt enable
+          SETBIT(EIMSK, INT7);
+    	}
+    	else
+    	{
+    	  SETBIT(DDRE, DDE7); // PE7 - output
+    	}
+      }
+      ft245_write_char('i');
       ft245_write_rom_string_number(0); // OK
       code = 'N';
       break;
@@ -747,11 +799,14 @@ stop4:
       code = 'N';
       break;
     case 'l': // End of acceleration cycle
+  	  SETBIT(PORTD, PD5); // LED-0 high
       CLEARBIT(PORTB, PB4); // MEGA_K2 - low
+      SETBIT(PORTB, PB3); // MEGA_K1 - high
       code = 'N';
       break;
     case 'L':
-      delay_mul_10ms(15); // 150 ms
+      SETBIT(PORTD, PD5); // LED-0 low
+      SETBIT(PORTD, PD7); // LED-1 high
       CLEARBIT( PORTB, PB3); // MEGA_K1 - low
       // Stop timer/counter-2
       CLEARBITS(TCCR2, _BV(CS22) | _BV(CS20));
@@ -761,11 +816,11 @@ stop4:
       set_t1_counter(0);
       TIFR = _BV(TOV1) | _BV(OCF1A); // reset TIMER1_TOV, TIMER1_COMPA interrupts
       SETBITS(TCCR1B, _BV(CS12) | _BV(CS11) | _BV(CS10)); // start T1 external counter
+      ft245_write_rom_string_number(2); // Start
       PORTA = 0xFF; // PORTA - input
       PORTF = 0xFF; // PORTF - input
       SETBIT(PORTE, PE2); // Start ADC
       DDRC = 0xFF; // PORTC - output
-      SETBIT(PORTD, PD5); // LED-0 high
       for (uint8_t i = 0; i < s1k; ++i)
       {
         for (uint8_t j = 0; j < 100; ++j)
@@ -810,6 +865,12 @@ abrt:
       CLEARBIT(PORTB, PB4); // MEGA_K2 - low
       code = 'N';
       break;
+    case 'x':
+      // INT7 software interrupt falling edge
+      CLEARBIT(PORTE, PE7);
+      SETBIT(PORTE, PE7);
+//      code = 'N';
+      break;
     case 'N':
     default:
       code = 'N';
@@ -851,6 +912,14 @@ void init(void)
   SETBIT(DDRD, DDD5); // PD5 - output, LED-0
   SETBIT(PORTD, PD6); // PD6 - input, external counter T1
   SETBIT(DDRD, DDD7); // PD7 - output, LED-1
+
+  while (bit_is_clear(PINE, PINE6)) // While RXF# is ready to read
+  {
+    CLEARBIT(PORTG, PG0); // RD# - Low level
+    _delay_us(0.1); // T1+T3 time FT245 FIFO read cycle
+    SETBIT(PORTG, PG0);  // RD# - High level
+    _delay_us(0.15); // T2 time FT245 FIFO read cycle
+  }
 
   // Timer/counter-1 -- T1 external clock
   OCR1A = 0xFFFF;
@@ -900,13 +969,15 @@ void init(void)
   // INT5 rising edge interrupt
 //  SETBITS( EICRB, _BV(ISC51) | _BV(ISC50) | _BV(ISC61) | _BV(ISC71));
   SETBITS(EICRB, _BV(ISC61) | _BV(ISC71));
-  // INT5, INT6, INT7 interrupt enable
-//  SETBITS( EIMSK, _BV(INT5) | _BV(INT6) | _BV(INT7));
-  SETBITS(EIMSK, _BV(INT6) | _BV(INT7));
+
   // Reset interrupts
 //  SETBITS( EIFR, _BV(INTF5) | _BV(INTF6) | _BV(INTF7));
 //  SETBITS( EIFR, _BV(INTF6) | _BV(INTF7));
-  EIFR = _BV(INTF6);
+  EIFR = _BV(INTF6) | _BV(INTF7);
+  // INT5, INT6, INT7 interrupt enable
+//  SETBITS( EIMSK, _BV(INT5) | _BV(INT6) | _BV(INT7));
+//  SETBITS(EIMSK, _BV(INT6) | _BV(INT7));
+  SETBIT(EIMSK, INT6);
 
   // I2C
   i2c_init();
