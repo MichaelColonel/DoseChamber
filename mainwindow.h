@@ -55,6 +55,8 @@ private slots:
   void onRadioGroupK1Changed(QAbstractButton* b);
   void onRadioGroupK2Changed(QAbstractButton* b);
   void onExternalStartChecked(bool check);
+  void onSetHardSoftInterrupt();
+
   void onType1Clicked();
   void onType2Clicked();
   void onType3Clicked();
@@ -64,9 +66,6 @@ private slots:
   void onSetAcquisitionTimeClicked();
   void onSetSamplesClicked();
   void onSoftResetClicked();
-  void onFirstConnectResponce();
-  void onInitiateDeviceStopClicked();
-  void onInitiateDeviceFinished(int);
   void onTemperaturePressureClicked();
   void onOpenRootFileClicked();
   void onCurrentSpillItemChanged(QListWidgetItem* newItem,QListWidgetItem*);
@@ -95,8 +94,6 @@ private:
   QScopedPointer< QSerialPort > acquisitionPort;
   QScopedPointer< QSerialPort > dcSupplyPort;
 
-  QScopedPointer< QTimer > initiationTimer;
-  QScopedPointer< QProgressDialog > initiationProgress;
   QScopedPointer< QElapsedTimer > elapsedTimer;
 
   QByteArray lastCommandData;

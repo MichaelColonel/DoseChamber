@@ -43,30 +43,27 @@
            <string>Acquisition</string>
           </property>
           <layout class="QGridLayout" name="gridLayout_25">
-           <item row="0" column="0">
-            <layout class="QHBoxLayout" name="horizontalLayout_5">
+           <item row="3" column="0">
+            <layout class="QHBoxLayout" name="horizontalLayout_12">
              <item>
-              <widget class="QLabel" name="label_7">
+              <widget class="QLabel" name="label_9">
                <property name="text">
-                <string>Delay time:</string>
+                <string>Discharge:</string>
                </property>
               </widget>
              </item>
              <item>
-              <widget class="QSpinBox" name="SpinBox_DelayTime">
-               <property name="maximum">
-                <number>600</number>
-               </property>
-               <property name="singleStep">
+              <widget class="QSpinBox" name="SpinBox_Discharge">
+               <property name="minimum">
                 <number>1</number>
                </property>
-               <property name="value">
-                <number>200</number>
+               <property name="maximum">
+                <number>255</number>
                </property>
               </widget>
              </item>
              <item>
-              <widget class="QPushButton" name="PushButton_DelayTime">
+              <widget class="QPushButton" name="PushButton_SetDischarge">
                <property name="enabled">
                 <bool>false</bool>
                </property>
@@ -101,6 +98,41 @@
              </item>
              <item>
               <widget class="QPushButton" name="PushButton_SetSamples1k">
+               <property name="enabled">
+                <bool>false</bool>
+               </property>
+               <property name="text">
+                <string>Set</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+           <item row="15" column="0">
+            <widget class="QLabel" name="Label_AcquisitionData">
+             <property name="text">
+              <string/>
+             </property>
+            </widget>
+           </item>
+           <item row="6" column="0">
+            <layout class="QHBoxLayout" name="horizontalLayout_6">
+             <item>
+              <widget class="QLabel" name="label_3">
+               <property name="text">
+                <string>External start:</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QCheckBox" name="CheckBox_ExternalStart">
+               <property name="text">
+                <string/>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="PushButton_SetExternalStart">
                <property name="enabled">
                 <bool>false</bool>
                </property>
@@ -148,7 +180,69 @@
              </item>
             </layout>
            </item>
-           <item row="5" column="0">
+           <item row="4" column="0">
+            <layout class="QHBoxLayout" name="horizontalLayout_13">
+             <item>
+              <widget class="QLabel" name="label_15">
+               <property name="text">
+                <string>Hard or soft external interrupt:</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QCheckBox" name="CheckBox_HardSoftInterrupt">
+               <property name="text">
+                <string/>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="PushButton_SetHardSoftInterrupt">
+               <property name="enabled">
+                <bool>false</bool>
+               </property>
+               <property name="text">
+                <string>Set</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+           <item row="0" column="0">
+            <layout class="QHBoxLayout" name="horizontalLayout_5">
+             <item>
+              <widget class="QLabel" name="label_7">
+               <property name="text">
+                <string>Delay time:</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QSpinBox" name="SpinBox_DelayTime">
+               <property name="maximum">
+                <number>600</number>
+               </property>
+               <property name="singleStep">
+                <number>1</number>
+               </property>
+               <property name="value">
+                <number>200</number>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="PushButton_DelayTime">
+               <property name="enabled">
+                <bool>false</bool>
+               </property>
+               <property name="text">
+                <string>Set</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+           <item row="7" column="0">
             <widget class="QGroupBox" name="groupBox_DebugTest">
              <property name="title">
               <string>Debug and tests</string>
@@ -314,78 +408,12 @@
              </layout>
             </widget>
            </item>
-           <item row="13" column="0">
-            <widget class="QLabel" name="Label_AcquisitionData">
-             <property name="text">
-              <string/>
-             </property>
-            </widget>
-           </item>
-           <item row="4" column="0">
-            <layout class="QHBoxLayout" name="horizontalLayout_6">
-             <item>
-              <widget class="QLabel" name="label_3">
-               <property name="text">
-                <string>External start:</string>
-               </property>
-              </widget>
-             </item>
-             <item>
-              <widget class="QCheckBox" name="CheckBox_ExternalStart">
-               <property name="text">
-                <string/>
-               </property>
-              </widget>
-             </item>
-             <item>
-              <widget class="QPushButton" name="PushButton_SetExternalStart">
-               <property name="enabled">
-                <bool>false</bool>
-               </property>
-               <property name="text">
-                <string>Set</string>
-               </property>
-              </widget>
-             </item>
-            </layout>
-           </item>
-           <item row="12" column="0">
+           <item row="14" column="0">
             <widget class="QLabel" name="Label_TemperaturePressureExtCount">
              <property name="text">
               <string/>
              </property>
             </widget>
-           </item>
-           <item row="3" column="0">
-            <layout class="QHBoxLayout" name="horizontalLayout_12">
-             <item>
-              <widget class="QLabel" name="label_9">
-               <property name="text">
-                <string>Discharge:</string>
-               </property>
-              </widget>
-             </item>
-             <item>
-              <widget class="QSpinBox" name="SpinBox_Discharge">
-               <property name="minimum">
-                <number>1</number>
-               </property>
-               <property name="maximum">
-                <number>255</number>
-               </property>
-              </widget>
-             </item>
-             <item>
-              <widget class="QPushButton" name="PushButton_SetDischarge">
-               <property name="enabled">
-                <bool>false</bool>
-               </property>
-               <property name="text">
-                <string>Set</string>
-               </property>
-              </widget>
-             </item>
-            </layout>
            </item>
           </layout>
          </widget>
@@ -1059,7 +1087,7 @@
   </connection>
  </connections>
  <buttongroups>
-  <buttongroup name="ButtonGroup_K2"/>
   <buttongroup name="ButtonGroup_K1"/>
+  <buttongroup name="ButtonGroup_K2"/>
  </buttongroups>
 </ui>

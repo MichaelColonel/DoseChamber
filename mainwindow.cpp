@@ -119,8 +119,6 @@ MainWindow::MainWindow(QWidget *parent)
   , ui(new Ui::MainWindow)
   , acquisitionPort(new QSerialPort(this))
   , dcSupplyPort(new QSerialPort(this))
-  , initiationTimer(new QTimer(this))
-  , initiationProgress(new QProgressDialog(this))
   , adcGraph(new TGraph(1000))
   , elapsedTimer(new QElapsedTimer())
 {
@@ -130,14 +128,6 @@ MainWindow::MainWindow(QWidget *parent)
   gROOT->SetWebDisplay("qt6");
 #endif
   ui->setupUi(this);
-
-  this->initiationProgress->setWindowTitle(tr("Dose chamber"));
-  this->initiationProgress->setAutoClose(false);
-  connect(this->initiationProgress.get(), SIGNAL(finished(int)), this, SLOT(onInitiateDeviceFinished(int)));
-  connect(this->initiationProgress.get(), SIGNAL(canceled()), this, SLOT(onInitiateDeviceStopClicked()));
-  this->initiationProgress->setLabelText("Reset ATmega64L input command buffer...");
-  this->initiationProgress->setRange(0, 0);
-  this->initiationProgress->close();
 
   this->adcCanvas = this->ui->RootCanvas_AdcGraph->getCanvas();
   this->adcCanvas->cd();
@@ -161,7 +151,11 @@ MainWindow::MainWindow(QWidget *parent)
 
   connect( ui->PushButton_AcquisitionConnect, SIGNAL(clicked()), this, SLOT(onAcquisitionDeviceConnectClicked()));
   connect( ui->PushButton_AcquisitionDisconnect, SIGNAL(clicked()), this, SLOT(onAcquisitionDeviceDisconnectClicked()));
+
   connect( ui->PushButton_ExternalStart, SIGNAL(clicked()), this, SLOT(onExternalStartClicked()));
+  connect( ui->PushButton_SetExternalStart, SIGNAL(clicked()), this, SLOT(onSetExternalStartClicked()));
+  connect( ui->PushButton_SetHardSoftInterrupt, SIGNAL(clicked()), this, SLOT(onSetHardSoftInterrupt()));
+
   connect( ui->PushButton_Acquisition, SIGNAL(clicked()), this, SLOT(onAcquisitionClicked()));
   connect( ui->PushButton_ExternalCounter, SIGNAL(clicked()), this, SLOT(onExternalCounterClicked()));
   connect( ui->PushButton_Test, SIGNAL(clicked()), this, SLOT(onTestClicked()));
@@ -204,10 +198,7 @@ MainWindow::MainWindow(QWidget *parent)
   connect(this->ui->PushButton_SetXray2, SIGNAL(clicked()), this, SLOT(onSetXray2Clicked()));
   connect(this->ui->PushButton_ResetXray12, SIGNAL(clicked()), this, SLOT(onResetXray12Clicked()));
 
-  connect( initiationTimer.get(), SIGNAL(timeout()), this, SLOT(onFirstConnectResponce())); // first responce timeout
-  this->initiationTimer->setInterval(1000);
   loadSettings();
-  this->initiationTimer->stop();
 }
 
 MainWindow::~MainWindow()
@@ -461,9 +452,6 @@ void MainWindow::onAcquisitionDeviceConnectClicked()
     ui->statusbar->showMessage(QObject::tr("Acquisition device connected"), 1000);
     this->acquisitionPortData.clear();
 
-    this->initiationProgress->show();
-    this->initiationTimer->start();
-
     QDateTime dateTime = QDateTime::currentDateTime();
     std::stringstream sstream;
     sstream << "RUN_" << dateTime.toString("ddMMyyyy_hhmmss").toStdString() << ".root";
@@ -506,8 +494,6 @@ void MainWindow::onAcquisitionDeviceDisconnectClicked()
   ui->PushButton_AcquisitionConnect->setEnabled(!enabled);
   ui->PushButton_AcquisitionDisconnect->setEnabled(enabled);
   this->enableButtons(false);
-
-  this->initiationTimer->stop();
 
   ui->statusbar->showMessage(QObject::tr("Acquisition device disconnected"), 1000);
 }
@@ -764,10 +750,7 @@ void MainWindow::acquisitionSerialPortDataReady()
     if (this->acquisitionPortData.contains("eOK"))
     {
       qDebug() << Q_FUNC_INFO << "Initiation is finished";
-      this->initiationProgress->hide();
-      this->initiationProgress->close();
     }
-    this->initiationTimer->stop();
     this->acquisitionPortData.clear();
     return;
   }
@@ -869,7 +852,8 @@ void MainWindow::onExternalStartClicked()
 
 void MainWindow::onAcquisitionClicked()
 {
-  unsigned char buf[COMMAND_BUFFER_SIZE] = { 'B' };
+//  unsigned char buf[COMMAND_BUFFER_SIZE] = { 'B' };
+  unsigned char buf[COMMAND_BUFFER_SIZE] = { 'x' };
   this->lastCommandData = QByteArray( reinterpret_cast<char*>(buf), COMMAND_BUFFER_SIZE);
 
   if (this->acquisitionPort && this->acquisitionPort->isOpen())
@@ -886,8 +870,8 @@ void MainWindow::onAcquisitionClicked()
 
 void MainWindow::onTestClicked()
 {
-//  unsigned char buf[COMMAND_BUFFER_SIZE] = { 'X' };
-  unsigned char buf[COMMAND_BUFFER_SIZE] = { 'x' };
+  unsigned char buf[COMMAND_BUFFER_SIZE] = { 'X' };
+//  unsigned char buf[COMMAND_BUFFER_SIZE] = { 'x' };
   this->lastCommandData = QByteArray( reinterpret_cast<char*>(buf), COMMAND_BUFFER_SIZE);
 
   if (this->acquisitionPort && this->acquisitionPort->isOpen())
@@ -898,6 +882,23 @@ void MainWindow::onTestClicked()
       this->elapsedTimer->start();
       timeWaitingBegin = std::chrono::steady_clock::now();
       qDebug() << Q_FUNC_INFO << "Test";
+    }
+  }
+}
+
+void MainWindow::onSetHardSoftInterrupt()
+{
+  char hs = (ui->CheckBox_HardSoftInterrupt->isChecked()) ? 'I' : 'i';
+  unsigned char buf[COMMAND_BUFFER_SIZE] = {};
+  buf[0] = hs;
+  this->lastCommandData = QByteArray( reinterpret_cast<char*>(buf), COMMAND_BUFFER_SIZE);
+
+  if (this->acquisitionPort && this->acquisitionPort->isOpen())
+  {
+    bool result = this->acquisitionPort->write(this->lastCommandData);
+    if (result)
+    {
+      qDebug() << Q_FUNC_INFO << "Hard/soft interrupt: " << hs;
     }
   }
 }
@@ -1232,18 +1233,6 @@ void MainWindow::onTemperaturePressureClicked()
   }
 }
 
-void MainWindow::onFirstConnectResponce()
-{
-  if (this->acquisitionPort && this->acquisitionPort->isOpen())
-  {
-    bool result = this->acquisitionPort->putChar('e');
-    if (result)
-    {
-      qDebug() << Q_FUNC_INFO << "e reset";
-    }
-  }
-}
-
 void MainWindow::saveSettings()
 {
   QSettings set;
@@ -1261,23 +1250,6 @@ void MainWindow::loadSettings()
   ui->LineEdit_AcquisitionDeviceName->setText(name);
   int samples = set.value( "samples-1k", 100).toInt();
   ui->SpinBox_Samples1k->setValue(samples);
-}
-
-void MainWindow::onInitiateDeviceStopClicked()
-{
-  if (this->initiationProgress->isVisible())
-  {
-    this->initiationProgress->hide();
-    this->initiationProgress->close();
-  }
-  this->initiationTimer->stop();
-  qDebug() << Q_FUNC_INFO << "stop clicked";
-}
-
-void MainWindow::onInitiateDeviceFinished(int res)
-{
-  this->initiationTimer->stop();
-  qDebug() << Q_FUNC_INFO << "finished result:" << res;
 }
 
 void MainWindow::updateTemperaturePressureCounter()
@@ -1325,6 +1297,7 @@ void MainWindow::enableButtons(bool enable)
   ui->PushButton_SetDischarge->setEnabled(enable);
   ui->PushButton_ExternalCounter->setEnabled(enable);
   ui->PushButton_SetExternalStart->setEnabled(enable);
+  ui->PushButton_SetHardSoftInterrupt->setEnabled(enable);
   ui->PushButton_DelayTime->setEnabled(enable);
   ui->PushButton_AcquisitionTime->setEnabled(enable);
   ui->PushButton_Test->setEnabled(enable);
